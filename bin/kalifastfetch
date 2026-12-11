@@ -1,0 +1,76 @@
+#!/bin/sh
+set -eu
+
+APP_HOME=${KALIFASTFETCH_HOME:-"${XDG_DATA_HOME:-"$HOME/.local/share"}/kalifastfetch"}
+CONFIG="$APP_HOME/config/config.jsonc"
+COMPACT_CONFIG="$APP_HOME/config/config-compact.jsonc"
+DRAGON="$APP_HOME/assets/kali-dragon.txt"
+VERSION_FILE="$APP_HOME/VERSION"
+
+usage() {
+  cat <<'HELP'
+KaliFastfetch — Kali Linux Fastfetch experience
+
+Usage:
+  kalifastfetch                 Show the static system profile
+  kalifastfetch --static        Show the static system profile
+  kalifastfetch --animate       Run the finite startup reveal, then Fastfetch
+  kalifastfetch --logo          Print the full Kali dragon artwork
+  kalifastfetch --info          Show system information without custom artwork
+  kalifastfetch --compact       Show a compact system profile
+  kalifastfetch --version       Print the installed version
+  kalifastfetch --help          Show this help
+
+Animation speed:
+  KALIFASTFETCH_SPEED=fast|normal|slow kalifastfetch --animate
+HELP
+}
+
+require_fastfetch() {
+  if ! command -v fastfetch >/dev/null 2>&1; then
+    printf '%s\n' 'Fastfetch is not installed. On Kali run: sudo apt install fastfetch' >&2
+    exit 127
+  fi
+}
+
+run_profile() {
+  config_file=$1
+  if [ ! -r "$config_file" ] || [ ! -r "$DRAGON" ]; then
+    printf 'KaliFastfetch resources are missing under %s. Re-run install.sh.\n' "$APP_HOME" >&2
+    exit 1
+  fi
+  require_fastfetch
+  exec fastfetch --config "$config_file" --logo "$DRAGON"
+}
+
+option=${1:-}
+case "$option" in
+  ""|--static)
+    run_profile "$CONFIG"
+    ;;
+  --animate)
+    exec sh "$APP_HOME/scripts/startup.sh"
+    ;;
+  --logo)
+    [ -r "$DRAGON" ] || { printf 'Dragon artwork not found: %s\n' "$DRAGON" >&2; exit 1; }
+    cat "$DRAGON"
+    ;;
+  --info)
+    require_fastfetch
+    exec fastfetch --config "$CONFIG" --logo-type none
+    ;;
+  --compact)
+    run_profile "$COMPACT_CONFIG"
+    ;;
+  --version)
+    if [ -r "$VERSION_FILE" ]; then cat "$VERSION_FILE"; else printf '%s\n' 'KaliFastfetch (uninstalled)'; fi
+    ;;
+  --help|-h)
+    usage
+    ;;
+  *)
+    printf 'Unknown option: %s\n\n' "$option" >&2
+    usage >&2
+    exit 2
+    ;;
+esac

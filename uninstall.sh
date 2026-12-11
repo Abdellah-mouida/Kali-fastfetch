@@ -1,21 +1,39 @@
 #!/bin/sh
 set -eu
 
-CONFIG_HOME=${XDG_CONFIG_HOME:-"$HOME/.config"}
-CONFIG_DIR="$CONFIG_HOME/fastfetch"
-CONFIG_FILE="$CONFIG_DIR/config.jsonc"
-LOGO_FILE="$CONFIG_DIR/kali-fastfetch.txt"
-SPIN_FILE="$HOME/.local/bin/kali-fastfetch-spin"
+DATA_HOME=${XDG_DATA_HOME:-"$HOME/.local/share"}
+APP_DIR="$DATA_HOME/kalifastfetch"
+BACKUP_DIR="$DATA_HOME/kalifastfetch-backups"
+COMMAND="$HOME/.local/bin/kalifastfetch"
 
-removed=0
-for target in "$CONFIG_FILE" "$LOGO_FILE" "$SPIN_FILE"; do
-  if [ -f "$target" ]; then
-    rm -f "$target"
-    printf 'Removed: %s\n' "$target"
-    removed=$((removed + 1))
-  fi
+if [ -e "$APP_DIR" ]; then
+  rm -rf "$APP_DIR"
+  printf 'Removed: %s\n' "$APP_DIR"
+fi
+if [ -e "$COMMAND" ]; then
+  rm -f "$COMMAND"
+  printf 'Removed: %s\n' "$COMMAND"
+fi
+
+latest_data=
+latest_command=
+for candidate in "$BACKUP_DIR/"*-data; do
+  [ -d "$candidate" ] || continue
+  latest_data=$candidate
+done
+for candidate in "$BACKUP_DIR/"*-command; do
+  [ -f "$candidate" ] || continue
+  latest_command=$candidate
 done
 
-printf '\nRemoved %s Kalifastfetch file(s).\n' "$removed"
-printf 'Installer backups, if any, remain in: %s/backups\n' "$CONFIG_DIR"
-printf '%s\n' 'To restore an earlier config, copy it back from the newest backup folder.'
+if [ -n "$latest_data" ]; then
+  mv "$latest_data" "$APP_DIR"
+  printf 'Restored previous application data: %s\n' "$APP_DIR"
+fi
+if [ -n "$latest_command" ]; then
+  mkdir -p "$(dirname "$COMMAND")"
+  cp -p "$latest_command" "$COMMAND"
+  printf 'Restored previous command: %s\n' "$COMMAND"
+fi
+
+printf '%s\n' 'KaliFastfetch uninstall complete. Backup files were retained.'
