@@ -46,7 +46,7 @@ KaliFastfetch follows XDG Base Directory conventions:
 | `config/config.jsonc` | `~/.config/fastfetch/config.jsonc` | Default Fastfetch layout |
 | `config/kalifastfetch.conf` | `~/.config/kalifastfetch/config.conf` | User animation/theme settings (preserved on upgrade) |
 | `assets/*` | `~/.local/share/kalifastfetch/assets/` | Full dragon, compact dragon, wordmark |
-| `scripts/*` | `~/.local/share/kalifastfetch/scripts/` | Renderer, animation, system-info, startup |
+| `scripts/*` | `~/.local/share/kalifastfetch/scripts/` | Icon detector, renderer, dashboard, animation, startup |
 | `config/themes/*` | `~/.local/share/kalifastfetch/config/themes/` | `cyber`, `amoled`, and `compact` themes |
 
 ---

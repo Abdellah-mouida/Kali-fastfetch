@@ -13,6 +13,7 @@ kff_startup_run() {
   _kff_show_scan=$9
 
   kff_detect_color
+  kff_detect_icons
   kff_probe_system
 
   KFF_LAYOUT="$_kff_layout_opt"
@@ -37,18 +38,18 @@ kff_startup_run() {
       return 0
       ;;
     info)
-      kff_run_fastfetch "$_kff_share_dir" "$_kff_cfg_dir" "info" "$_kff_theme" "$_kff_logo_scheme"
+      kff_run_fastfetch "$_kff_share_dir" "$_kff_cfg_dir" "info" "$_kff_theme" "$_kff_logo_scheme" "$KFF_ICON_MODE" "${KFF_SHOW_IP:-false}" "${KFF_RAW_FASTFETCH:-false}"
       return $?
       ;;
     animate)
       if kff_can_animate; then
         kff_run_animation "$_kff_share_dir" "$_kff_speed" "$_kff_show_boot" "$_kff_show_scan" "$_kff_logo_scheme"
       fi
-      kff_run_fastfetch "$_kff_share_dir" "$_kff_cfg_dir" "$KFF_RESOLVED_LAYOUT" "$_kff_theme" "$_kff_logo_scheme"
+      kff_run_fastfetch "$_kff_share_dir" "$_kff_cfg_dir" "$KFF_RESOLVED_LAYOUT" "$_kff_theme" "$_kff_logo_scheme" "$KFF_ICON_MODE" "${KFF_SHOW_IP:-false}" "${KFF_RAW_FASTFETCH:-false}"
       return $?
       ;;
     static|*)
-      kff_run_fastfetch "$_kff_share_dir" "$_kff_cfg_dir" "$KFF_RESOLVED_LAYOUT" "$_kff_theme" "$_kff_logo_scheme"
+      kff_run_fastfetch "$_kff_share_dir" "$_kff_cfg_dir" "$KFF_RESOLVED_LAYOUT" "$_kff_theme" "$_kff_logo_scheme" "$KFF_ICON_MODE" "${KFF_SHOW_IP:-false}" "${KFF_RAW_FASTFETCH:-false}"
       return $?
       ;;
   esac

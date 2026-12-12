@@ -42,20 +42,87 @@ assert_ok "NO_COLOR=1 --logo emits zero ANSI escape bytes" python3 -c "import sy
 NO_COLOR=1 "$CLI" --static > "$TMP_BASE/nocolor.static"
 assert_ok "NO_COLOR=1 --static emits zero SGR color codes" python3 -c "import re,sys; d=open(sys.argv[1],'r',encoding='utf-8',errors='replace').read(); assert not re.search(r'\x1b\[[0-9;]*m', d)" "$TMP_BASE/nocolor.static"
 
-assert_ok "TERM=dumb falls back to static cleanly" sh -c 'TERM=dumb "$1" --animate >/dev/null' _ "$CLI"
+TERM=dumb "$CLI" --animate > "$TMP_BASE/dumb.out"
+assert_ok "TERM=dumb falls back to static ASCII dashboard" sh -c 'grep -q "IDENTITY // ACCESS" "$1" && grep -q "\[U\] USER" "$1"' _ "$TMP_BASE/dumb.out"
 
-# 3. Modes: --info, --compact, --theme amoled
-assert_ok "--info runs cleanly" sh -c '"$1" --info >/dev/null' _ "$CLI"
+# 3. Hacker Mode Dashboard sections, dynamic values, and privacy default
+"$CLI" --info --no-color > "$TMP_BASE/info.out"
+assert_ok "Dashboard contains all 6 numbered sections" python3 - "$TMP_BASE/info.out" <<'EOF'
+import sys
+txt = open(sys.argv[1], "r", encoding="utf-8").read()
+for marker in (
+    "[01]", "IDENTITY // ACCESS",
+    "[02]", "SYSTEM // ENVIRONMENT",
+    "[03]", "HARDWARE // PROCESSING",
+    "[04]", "MEMORY // RESOURCE MONITOR",
+    "[05]", "STORAGE // FILESYSTEM",
+    "[06]", "NETWORK // INTERFACES",
+):
+    assert marker in txt, f"Missing dashboard marker: {marker}"
+EOF
+
+assert_ok "Privacy default redacts local IP address" grep -q "IP REDACTED" "$TMP_BASE/info.out"
+
+# 4. Icon modes & fallbacks (nerd, unicode, ascii) + exact box alignment + 80-col width safety
+for mode in nerd unicode ascii; do
+  COLUMNS=80 LINES=40 "$CLI" --info --icons "$mode" --no-color > "$TMP_BASE/box-$mode.out"
+  assert_ok "Icon mode '$mode' aligns every box line and stays <= 80 cols" python3 - "$TMP_BASE/box-$mode.out" <<'EOF'
+import sys
+lines = [ln.rstrip("\n") for ln in open(sys.argv[1], "r", encoding="utf-8") if ln.strip()]
+box_lines = [ln for ln in lines if ln.lstrip().startswith(("┌", "│", "└", "+", "|"))]
+assert len(box_lines) >= 18, "Expected boxed dashboard rows"
+widths = {len(ln) for ln in box_lines}
+assert len(widths) == 1, f"Misaligned box widths: {widths}"
+assert max(widths) <= 80, f"Exceeded 80 columns: {max(widths)}"
+EOF
+done
+
+assert_ok "Nerd icon mode renders MDI glyphs" sh -c 'grep -q "󰀄" "$1" && grep -q "󰻠" "$1"' _ "$TMP_BASE/box-nerd.out"
+assert_ok "Unicode fallback renders geometric icons" sh -c 'grep -q "◈" "$1" && grep -q "⇄" "$1"' _ "$TMP_BASE/box-unicode.out"
+assert_ok "ASCII fallback renders bracket icons" sh -c 'grep -q "\[U\]" "$1" && grep -q "\[N\]" "$1"' _ "$TMP_BASE/box-ascii.out"
+
+# 5. Narrow terminal (52 cols) and raw fastfetch fallback
+assert_ok "Narrow 52-col layout stays within width" python3 - "$CLI" <<'EOF'
+import os, subprocess, sys
+env = os.environ.copy()
+env["COLUMNS"] = "52"
+env["LINES"] = "30"
+out = subprocess.check_output([sys.argv[1], "--static", "--no-color"], env=env, text=True)
+box_lines = [ln for ln in out.splitlines() if ln.lstrip().startswith(("┌", "│", "└", "+", "|"))]
+assert box_lines and max(len(ln) for ln in box_lines) <= 52
+EOF
+
+assert_ok "160x44 full side-by-side aligns dashboard left and right edges" python3 - "$CLI" <<'EOF'
+import os, subprocess, sys
+env = os.environ.copy()
+env["COLUMNS"] = "160"
+env["LINES"] = "44"
+out = subprocess.check_output([sys.argv[1], "--static", "--no-color", "--icons", "nerd"], env=env, text=True)
+left_cols = set()
+right_cols = set()
+for ln in out.splitlines():
+    for ch in ("┌", "│", "└"):
+        idx = ln.find(ch)
+        if idx != -1:
+            left_cols.add(idx)
+            right_cols.add(len(ln))
+            break
+assert len(left_cols) == 1, f"Left dashboard edges misaligned: {left_cols}"
+assert len(right_cols) == 1, f"Right dashboard edges misaligned: {right_cols}"
+assert max(right_cols) <= 160
+EOF
+
 assert_ok "--compact --static runs cleanly" sh -c '"$1" --compact --static >/dev/null' _ "$CLI"
 assert_ok "--theme amoled --static runs cleanly" sh -c '"$1" --theme amoled --static >/dev/null' _ "$CLI"
+assert_ok "--raw-fastfetch --static runs cleanly" sh -c '"$1" --raw-fastfetch --static >/dev/null' _ "$CLI"
 
-# 4. Responsive layout selection across terminal dimensions
+# 6. Responsive layout selection across terminal dimensions
 assert_ok "Layout selects minimal for 50x18" sh -c 'COLUMNS=50 LINES=18 "$1" --check | grep -q "Auto layout     : minimal"' _ "$CLI"
 assert_ok "Layout selects top for 75x24" sh -c 'COLUMNS=75 LINES=24 "$1" --check | grep -q "Auto layout     : top"' _ "$CLI"
 assert_ok "Layout selects compact for 115x26" sh -c 'COLUMNS=115 LINES=26 "$1" --check | grep -q "Auto layout     : compact"' _ "$CLI"
 assert_ok "Layout selects full for 160x44" sh -c 'COLUMNS=160 LINES=44 "$1" --check | grep -q "Auto layout     : full"' _ "$CLI"
 
-# 5. Missing logo graceful fallback
+# 7. Missing logo graceful fallback
 MOCK_HOME="$TMP_BASE/home"
 mkdir -p "$MOCK_HOME/.local/share/kalifastfetch/assets" \
   "$MOCK_HOME/.local/share/kalifastfetch/scripts" \
@@ -64,22 +131,21 @@ mkdir -p "$MOCK_HOME/.local/share/kalifastfetch/assets" \
   "$MOCK_HOME/.config/fastfetch" \
   "$MOCK_HOME/.config/kalifastfetch"
 cp "$ROOT/bin/kalifastfetch" "$MOCK_HOME/.local/bin/kalifastfetch"
-cp "$ROOT/scripts/"*.sh "$MOCK_HOME/.local/share/kalifastfetch/scripts/"
+cp "$ROOT/scripts/"*.sh "$ROOT/scripts/dashboard.py" "$MOCK_HOME/.local/share/kalifastfetch/scripts/"
 cp "$ROOT/config/config.jsonc" "$MOCK_HOME/.local/share/kalifastfetch/config/config.jsonc"
 cp "$ROOT/config/themes/"*.jsonc "$MOCK_HOME/.local/share/kalifastfetch/config/themes/"
 cp "$ROOT/config/config.jsonc" "$MOCK_HOME/.config/fastfetch/config.jsonc"
-# Intentionally omit kali-dragon.txt & kali-dragon-compact.txt to test fallback
 assert_ok "Missing dragon asset falls back cleanly without crashing" env \
   HOME="$MOCK_HOME" XDG_DATA_HOME="$MOCK_HOME/.local/share" XDG_CONFIG_HOME="$MOCK_HOME/.config" \
   "$MOCK_HOME/.local/bin/kalifastfetch" --static >/dev/null 2>&1
 
-# 6. Zsh invocation compatibility
+# 8. Zsh invocation compatibility
 if command -v zsh >/dev/null 2>&1; then
   assert_ok "Runs cleanly inside zsh" zsh -c 'HOME="$1" XDG_CONFIG_HOME="$1/.config" XDG_DATA_HOME="$1/.local/share" "$2" --static >/dev/null' _ "$TMP_BASE/zshhome" "$CLI"
 fi
 
-# 7. Real PTY animation & Ctrl+C (SIGINT) recovery test
-assert_ok "PTY animation completes, cleans up alt-screen & cursor" python3 - "$CLI" <<'EOF'
+# 9. Real PTY animation & Ctrl+C (SIGINT) recovery test + live dashboard output
+assert_ok "PTY animation completes, renders dashboard, cleans up alt-screen & cursor" python3 - "$CLI" <<'EOF'
 import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time
 
 cli = sys.argv[1]
@@ -134,6 +200,7 @@ assert rc == 0, f"Expected rc 0, got {rc}"
 assert "\x1b[?1049h" in out and "\x1b[?1049l" in out, "Missing alt-screen enter/exit"
 assert "\x1b[?25h" in out, "Cursor was not restored"
 assert "SYSTEM PROFILE LOADED" in out, "Missing final scan phase"
+assert "IDENTITY // ACCESS" in out and "NETWORK // INTERFACES" in out, "Missing Hacker Mode dashboard after animation"
 
 rc_int, out_int = run_pty(interrupt_after=0.35)
 assert rc_int != 0, "Expected non-zero exit after SIGINT"

@@ -52,6 +52,8 @@ assert_ok "Installer succeeds with existing config" env \
   "$ROOT/install.sh" --add-path --yes >/dev/null
 
 assert_ok "CLI binary installed in ~/.local/bin/kalifastfetch" test -x "$FAKE_HOME2/.local/bin/kalifastfetch"
+assert_ok "Dashboard renderer installed" test -x "$FAKE_HOME2/.local/share/kalifastfetch/scripts/dashboard.py"
+assert_ok "Icon detector installed" test -x "$FAKE_HOME2/.local/share/kalifastfetch/scripts/icons.sh"
 assert_ok "User config created at ~/.config/kalifastfetch/config.conf" test -f "$FAKE_HOME2/.config/kalifastfetch/config.conf"
 assert_ok "Original config backed up" sh -c 'ls "$1"/*/config.jsonc >/dev/null 2>&1' _ "$FAKE_HOME2/.config/fastfetch/backups"
 assert_ok "PATH added to ~/.zshrc" grep -F '$HOME/.local/bin' "$FAKE_HOME2/.zshrc"

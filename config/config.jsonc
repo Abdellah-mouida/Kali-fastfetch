@@ -21,7 +21,7 @@
       "separator": "#367BF5"
     },
     "key": {
-      "width": 12
+      "width": 14
     },
     "bar": {
       "char": {
@@ -54,130 +54,67 @@
     },
     {
       "type": "custom",
-      "format": "{#38;2;54;123;245}━━ {#38;2;143;203;255}SYSTEM {#38;2;54;123;245}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+      "format": "{#38;2;54;123;245}┌─ [01] {#38;2;0;215;255}󰀄 {#38;2;143;203;255}IDENTITY // ACCESS {#38;2;54;123;245}───────────────"
     },
-    {
-      "type": "os",
-      "key": "OS"
-    },
-    {
-      "type": "host",
-      "key": "Host"
-    },
-    {
-      "type": "kernel",
-      "key": "Kernel"
-    },
-    {
-      "type": "uptime",
-      "key": "Uptime"
-    },
-    {
-      "type": "packages",
-      "key": "Packages"
-    },
-    {
-      "type": "shell",
-      "key": "Shell"
-    },
+    { "type": "os", "key": "󰣇 PLATFORM" },
+    { "type": "host", "key": "󰌢 HOST" },
+    { "type": "kernel", "key": "󰒋 KERNEL" },
+    { "type": "shell", "key": "󰆍 SHELL" },
+    { "type": "uptime", "key": "󰥔 UPTIME" },
+    { "type": "packages", "key": "󰏖 PACKAGES" },
     {
       "type": "custom",
-      "format": "{#38;2;54;123;245}━━ {#38;2;143;203;255}WORKSPACE {#38;2;54;123;245}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+      "format": "{#38;2;54;123;245}├─ [02] {#38;2;0;215;255}󰇄 {#38;2;143;203;255}SYSTEM // ENVIRONMENT {#38;2;54;123;245}────────────"
     },
-    {
-      "type": "display",
-      "key": "Display"
-    },
-    {
-      "type": "de",
-      "key": "DE"
-    },
-    {
-      "type": "wm",
-      "key": "WM"
-    },
-    {
-      "type": "theme",
-      "key": "GTK Theme"
-    },
-    {
-      "type": "icons",
-      "key": "Icons"
-    },
-    {
-      "type": "font",
-      "key": "Font"
-    },
-    {
-      "type": "terminal",
-      "key": "Terminal"
-    },
-    {
-      "type": "terminalfont",
-      "key": "Term Font"
-    },
+    { "type": "display", "key": "󰇄 DISPLAY" },
+    { "type": "de", "key": "󰇄 DE" },
+    { "type": "wm", "key": "󰒃 WM" },
+    { "type": "theme", "key": "󰏘 THEME" },
+    { "type": "icons", "key": "󰏘 ICONS" },
+    { "type": "terminal", "key": "󰆍 TERMINAL" },
     {
       "type": "custom",
-      "format": "{#38;2;54;123;245}━━ {#38;2;143;203;255}HARDWARE {#38;2;54;123;245}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+      "format": "{#38;2;54;123;245}├─ [03] {#38;2;0;215;255}󰻠 {#38;2;143;203;255}HARDWARE // TELEMETRY {#38;2;54;123;245}────────────"
     },
-    {
-      "type": "cpu",
-      "key": "CPU"
-    },
-    {
-      "type": "gpu",
-      "key": "GPU"
-    },
+    { "type": "cpu", "key": "󰻠 CPU" },
+    { "type": "gpu", "key": "󰢮 GPU" },
     {
       "type": "memory",
-      "key": "RAM",
-      "percent": {
-        "type": 3,
-        "green": 50,
-        "yellow": 75
-      }
+      "key": "󰍛 RAM",
+      "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "swap",
-      "key": "Swap",
-      "percent": {
-        "type": 3,
-        "green": 50,
-        "yellow": 75
-      }
+      "key": "󰍛 SWAP",
+      "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "disk",
-      "key": "Disk",
+      "key": "󰋊 DISK",
       "folders": "/",
-      "percent": {
-        "type": 3,
-        "green": 65,
-        "yellow": 85
-      }
+      "percent": { "type": 3, "green": 65, "yellow": 85 }
     },
     {
       "type": "battery",
-      "key": "Battery",
-      "percent": {
-        "type": 3,
-        "green": 50,
-        "yellow": 25
-      }
+      "key": "󰁹 POWER",
+      "percent": { "type": 3, "green": 50, "yellow": 25 }
     },
     {
       "type": "custom",
-      "format": "{#38;2;54;123;245}━━ {#38;2;143;203;255}NETWORK {#38;2;54;123;245}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+      "format": "{#38;2;54;123;245}├─ [04] {#38;2;0;215;255}󰖟 {#38;2;143;203;255}NETWORK // INTERFACES {#38;2;54;123;245}────────────"
     },
     {
       "type": "localip",
-      "key": "Local IP",
+      "key": "󰖟 IFACE",
       "defaultRouteOnly": true,
       "showIpv4": true,
       "showIpv6": false,
-      "format": "{ifname} • {ipv4}"
+      "format": "{ifname} · ACTIVE (IP hidden)"
     },
-    "break",
+    {
+      "type": "custom",
+      "format": "{#38;2;54;123;245}└─────────────────────────────────────────────"
+    },
     {
       "type": "colors",
       "symbol": "circle"

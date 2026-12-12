@@ -8,7 +8,6 @@ kff_probe_system() {
   KFF_SYS_ARCH=$(uname -m 2>/dev/null || printf 'unknown')
 
   if [ -r /etc/os-release ]; then
-    # shellcheck disable=SC1091
     KFF_SYS_OS=$(awk -F= '/^PRETTY_NAME=/{gsub(/"/,"",$2); print $2; exit}' /etc/os-release 2>/dev/null || printf 'Linux')
     KFF_SYS_DISTRO_ID=$(awk -F= '/^ID=/{gsub(/"/,"",$2); print $2; exit}' /etc/os-release 2>/dev/null || printf 'linux')
   else
@@ -74,12 +73,47 @@ kff_run_fastfetch() {
   _kff_mode=${3:-full}          # full | compact | top | minimal | info
   _kff_theme=${4:-cyber}
   _kff_logo_scheme=${5:-gradient}
+  _kff_icon_mode=${6:-${KFF_ICON_MODE:-nerd}}
+  _kff_show_ip=${7:-${KFF_SHOW_IP:-false}}
+  _kff_raw=${8:-${KFF_RAW_FASTFETCH:-false}}
 
   if ! command -v fastfetch >/dev/null 2>&1; then
     printf '%s\n' 'Error: fastfetch is not installed.' 'On Kali Linux: sudo apt update && sudo apt install fastfetch' >&2
     return 127
   fi
 
+  _kff_logo_asset=""
+  if [ "$_kff_mode" != "info" ] && [ "$_kff_mode" != "minimal" ]; then
+    if [ "$_kff_mode" = "full" ]; then
+      _kff_logo_asset="$_kff_share_dir/assets/kali-dragon.txt"
+    else
+      _kff_logo_asset="$_kff_share_dir/assets/kali-dragon-compact.txt"
+    fi
+    if [ ! -r "$_kff_logo_asset" ]; then
+      printf 'Warning: dragon artwork missing (%s); running info-only fallback.\n' "$_kff_logo_asset" >&2
+      _kff_logo_asset=""
+    fi
+  fi
+
+  # Primary Hacker Mode Dashboard path (Fastfetch JSON telemetry -> modular renderer)
+  if [ "$_kff_raw" != "true" ] && command -v python3 >/dev/null 2>&1 && [ -r "$_kff_share_dir/scripts/dashboard.py" ]; then
+    _kff_modules="title:os:host:kernel:uptime:packages:shell:display:de:wm:theme:icons:font:terminal:terminalfont:cpu:cpuusage:gpu:memory:swap:disk:battery:localip"
+    _kff_ff_json=$(fastfetch -s "$_kff_modules" --format json 2>/dev/null || true)
+    if [ -n "$_kff_ff_json" ]; then
+      printf '%s\n' "$_kff_ff_json" | python3 "$_kff_share_dir/scripts/dashboard.py" \
+        "$_kff_mode" \
+        "$_kff_theme" \
+        "${KFF_COLOR_MODE:-truecolor}" \
+        "$_kff_icon_mode" \
+        "$_kff_logo_scheme" \
+        "${KFF_COLS:-80}" \
+        "$_kff_show_ip" \
+        "$_kff_logo_asset"
+      return $?
+    fi
+  fi
+
+  # Fallback to direct Fastfetch config rendering if python3 is unavailable or --raw-fastfetch
   _kff_cfg_file=$(kff_resolve_theme_file "$_kff_share_dir" "$_kff_cfg_dir" "$_kff_theme" "$_kff_mode")
   if [ ! -r "$_kff_cfg_file" ]; then
     printf 'Error: configuration file not found: %s\n' "$_kff_cfg_file" >&2
@@ -91,18 +125,7 @@ kff_run_fastfetch() {
     _kff_pipe_flag="true"
   fi
 
-  if [ "$_kff_mode" = "info" ] || [ "$_kff_mode" = "minimal" ]; then
-    exec fastfetch --config "$_kff_cfg_file" --logo none --pipe "$_kff_pipe_flag"
-  fi
-
-  if [ "$_kff_mode" = "full" ]; then
-    _kff_logo_asset="$_kff_share_dir/assets/kali-dragon.txt"
-  else
-    _kff_logo_asset="$_kff_share_dir/assets/kali-dragon-compact.txt"
-  fi
-
-  if [ ! -r "$_kff_logo_asset" ]; then
-    printf 'Warning: dragon artwork missing (%s); running info-only fallback.\n' "$_kff_logo_asset" >&2
+  if [ -z "$_kff_logo_asset" ]; then
     exec fastfetch --config "$_kff_cfg_file" --logo none --pipe "$_kff_pipe_flag"
   fi
 

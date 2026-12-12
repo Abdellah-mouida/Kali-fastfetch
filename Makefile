@@ -15,6 +15,9 @@ lint:
 	@for f in install.sh uninstall.sh bin/kalifastfetch scripts/*.sh tests/*.sh; do \
 		sh -n "$$f" && printf '[OK] sh -n %s\n' "$$f"; \
 	done
+	@if command -v python3 >/dev/null 2>&1; then \
+		python3 -c "import ast; ast.parse(open('scripts/dashboard.py', encoding='utf-8').read())" && printf '[OK] python3 ast check scripts/dashboard.py\n'; \
+	fi
 
 test: lint
 	@sh tests/test-config.sh

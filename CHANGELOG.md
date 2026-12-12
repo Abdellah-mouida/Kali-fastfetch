@@ -15,7 +15,12 @@ All notable changes to **KaliFastfetch** are documented in this file.
   - Full `Ctrl+C` (`SIGINT`/`SIGTERM`), alternate-screen, and `stty` cursor restoration.
 - **CLI & Configuration (`bin/kalifastfetch`, `config/kalifastfetch.conf`)**:
   - Added `--animate`, `--static`, `--logo`, `--info`, `--compact`, `--theme`, `--speed`, `--logo-color`, `--layout`, `--no-boot`, `--no-scan`, `--no-color`, `--check`, `--version`, and `--help`.
-- **Theme Presets (`config/themes/`)**: Added `kali-cyber.jsonc`, `kali-amoled.jsonc`, and `kali-compact.jsonc` with aligned columns, section headers, visual usage bars, and dynamic network/battery/hardware telemetry.
+- **Theme Presets (`config/themes/`)**: Added `kali-cyber.jsonc`, `kali-amoled.jsonc`, and `kali-compact.jsonc` with aligned columns, Nerd Font section headers, visual usage bars, and privacy-safe network defaults.
+- **Ultimate Hacker Mode Dashboard (`scripts/dashboard.py`, `scripts/icons.sh`)**:
+  - Six numbered, framed cybersecurity sections (`IDENTITY // ACCESS`, `SYSTEM // ENVIRONMENT`, `HARDWARE // PROCESSING`, `MEMORY // RESOURCE MONITOR`, `STORAGE // FILESYSTEM`, `NETWORK // INTERFACES`) fed by real Fastfetch JSON telemetry.
+  - Adaptive Nerd Font icon mapping with automatic `fc-list` detection and Unicode/ASCII fallbacks (`--icons auto|nerd|unicode|ascii`).
+  - Real per-core CPU load, RAM, Swap, Root Disk, and Battery bars with threshold coloring (`#32D583` / `#FFB547` / `#FF5A70`).
+  - Privacy-first network status (local IP redacted by default; opt-in via `--show-ip`).
 - **Responsive Renderer (`scripts/renderer.sh`)**: Terminal capability detection, 24-bit truecolor / 256-color / 16-color fallback, `NO_COLOR` and `TERM=dumb` compliance, and automatic `full` / `compact` / `top` / `minimal` layout selection.
 - **POSIX Installer, Uninstaller & Test Suite**:
   - Manifest-tracked backup and automatic restoration in `install.sh` and `uninstall.sh`.

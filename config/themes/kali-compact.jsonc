@@ -21,7 +21,7 @@
       "separator": "#367BF5"
     },
     "key": {
-      "width": 10
+      "width": 12
     },
     "bar": {
       "char": {
@@ -53,48 +53,47 @@
       }
     },
     "separator",
-    { "type": "os", "key": "OS" },
-    { "type": "host", "key": "Host" },
-    { "type": "kernel", "key": "Kernel" },
-    { "type": "uptime", "key": "Uptime" },
-    { "type": "packages", "key": "Packages" },
-    { "type": "shell", "key": "Shell" },
-    { "type": "display", "key": "Display" },
-    { "type": "de", "key": "DE" },
-    { "type": "wm", "key": "WM" },
-    { "type": "theme", "key": "Theme" },
-    { "type": "icons", "key": "Icons" },
-    { "type": "terminal", "key": "Terminal" },
-    { "type": "cpu", "key": "CPU" },
-    { "type": "gpu", "key": "GPU" },
+    { "type": "os", "key": "󰣇 OS" },
+    { "type": "host", "key": "󰌢 Host" },
+    { "type": "kernel", "key": "󰒋 Kernel" },
+    { "type": "uptime", "key": "󰥔 Uptime" },
+    { "type": "packages", "key": "󰏖 Packages" },
+    { "type": "shell", "key": "󰆍 Shell" },
+    { "type": "display", "key": "󰇄 Display" },
+    { "type": "de", "key": "󰇄 DE" },
+    { "type": "wm", "key": "󰒃 WM" },
+    { "type": "theme", "key": "󰏘 Theme" },
+    { "type": "terminal", "key": "󰆍 Terminal" },
+    { "type": "cpu", "key": "󰻠 CPU" },
+    { "type": "gpu", "key": "󰢮 GPU" },
     {
       "type": "memory",
-      "key": "RAM",
+      "key": "󰍛 RAM",
       "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "swap",
-      "key": "Swap",
+      "key": "󰍛 Swap",
       "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "disk",
-      "key": "Disk",
+      "key": "󰋊 Disk",
       "folders": "/",
       "percent": { "type": 3, "green": 65, "yellow": 85 }
     },
     {
       "type": "battery",
-      "key": "Battery",
+      "key": "󰁹 Power",
       "percent": { "type": 3, "green": 50, "yellow": 25 }
     },
     {
       "type": "localip",
-      "key": "Local IP",
+      "key": "󰖟 Net",
       "defaultRouteOnly": true,
       "showIpv4": true,
       "showIpv6": false,
-      "format": "{ifname} • {ipv4}"
+      "format": "{ifname} · ACTIVE (IP hidden)"
     },
     "break",
     {

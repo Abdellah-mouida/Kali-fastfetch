@@ -138,7 +138,9 @@ kff_select_layout() {
       KFF_RESOLVED_LAYOUT="$_kff_lay"
       ;;
     *)
-      if [ "$KFF_COLS" -ge 148 ] && [ "$KFF_LINES" -ge 34 ]; then
+      if [ "${TERM:-}" = "dumb" ]; then
+        KFF_RESOLVED_LAYOUT="minimal"
+      elif [ "$KFF_COLS" -ge 146 ] && [ "$KFF_LINES" -ge 34 ]; then
         KFF_RESOLVED_LAYOUT="full"
       elif [ "$KFF_COLS" -ge 104 ] && [ "$KFF_LINES" -ge 22 ]; then
         KFF_RESOLVED_LAYOUT="compact"

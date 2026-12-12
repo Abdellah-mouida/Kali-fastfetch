@@ -35,7 +35,6 @@ kff_load_user_config() {
     esac
     _key=${_line%%=*}
     _val=${_line#*=}
-    # Trim surrounding whitespace and optional matching quotes
     _key=$(printf '%s' "$_key" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
     _val=$(printf '%s' "$_val" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;s/^"\(.*\)"$/\1/;s/^'\''\(.*\)'\''$/\1/')
     case "$_key" in
@@ -45,6 +44,8 @@ kff_load_user_config() {
       KFF_LOGO_COLOR) [ -z "${_CLI_LOGO_COLOR:-}" ] && KFF_LOGO_COLOR=$_val ;;
       KFF_LAYOUT)     [ -z "${_CLI_LAYOUT:-}" ] && KFF_LAYOUT=$_val ;;
       KFF_COLOR)      [ -z "${_CLI_COLOR:-}" ] && KFF_COLOR=$_val ;;
+      KFF_ICONS)      [ -z "${_CLI_ICONS:-}" ] && KFF_ICONS=$_val ;;
+      KFF_SHOW_IP)    [ -z "${_CLI_SHOW_IP:-}" ] && KFF_SHOW_IP=$_val ;;
       KFF_SHOW_BOOT)  [ -z "${_CLI_SHOW_BOOT:-}" ] && KFF_SHOW_BOOT=$_val ;;
       KFF_SHOW_SCAN)  [ -z "${_CLI_SHOW_SCAN:-}" ] && KFF_SHOW_SCAN=$_val ;;
     esac
@@ -53,29 +54,32 @@ kff_load_user_config() {
 
 kff_usage() {
   cat <<EOF
-KaliFastfetch v${KFF_VERSION} — Animated Kali Linux Fastfetch Suite
+KaliFastfetch v${KFF_VERSION} — Animated Kali Linux Hacker Dashboard
 
 Usage:
   kalifastfetch [OPTIONS]
 
 Display Modes:
-  -a, --animate            Play startup animation sequence, then show Fastfetch
-  -s, --static             Show Fastfetch immediately without animation (default)
+  -a, --animate            Play startup animation sequence, then show dashboard
+  -s, --static             Show dashboard immediately without animation (default)
   -l, --logo               Render only the Kali dragon and wordmark
-  -i, --info               Render only Fastfetch system information (no logo)
+  -i, --info               Render only the Hacker Mode information dashboard
   -c, --compact            Use compact layout and compact Braille dragon
 
-Appearance & Animation:
+Appearance & Dashboard:
   -t, --theme <name>       Theme preset: cyber | amoled | compact | <path>
       --speed <preset>     Animation speed: fast | normal | slow
       --logo-color <mode>  Dragon colors: gradient | cyan | blue | violet | mono
       --layout <mode>      Layout mode: auto | full | compact | top | minimal
+      --icons <mode>       Icon set: auto | nerd | unicode | ascii
+      --show-ip            Include active local IP address (hidden by default)
+      --raw-fastfetch      Bypass dashboard renderer and use raw Fastfetch output
       --no-boot            Skip boot diagnostics during --animate
       --no-scan            Skip cyber scan beam during --animate
       --no-color           Disable ANSI color output
 
 Diagnostics & Info:
-      --check              Inspect terminal, assets, and dependency readiness
+      --check              Inspect terminal, icons, assets, and dependencies
   -v, --version            Show version information
   -h, --help               Show this help message
 
@@ -87,6 +91,7 @@ EOF
 
 kff_run_check() {
   kff_detect_color
+  kff_detect_icons
   kff_term_size
   kff_select_layout
   kff_probe_system
@@ -96,6 +101,8 @@ kff_run_check() {
   printf '  Config directory: %s\n' "$KFF_CFG_DIR"
   printf '  Terminal size   : %sx%s\n' "$KFF_COLS" "$KFF_LINES"
   printf '  Color support   : %s\n' "$KFF_COLOR_MODE"
+  printf '  Icon mode       : %s\n' "$KFF_ICON_MODE"
+  printf '  Local IP policy : %s\n' "$([ "${KFF_SHOW_IP:-false}" = "true" ] && printf 'shown' || printf 'hidden (privacy default)')"
   printf '  Auto layout     : %s\n' "$KFF_RESOLVED_LAYOUT"
   printf '  Detected OS     : %s (%s)\n' "$KFF_SYS_OS" "$KFF_SYS_KERNEL"
   if command -v fastfetch >/dev/null 2>&1; then
@@ -104,8 +111,10 @@ kff_run_check() {
     printf '  Fastfetch       : MISSING\n'
   fi
   if command -v python3 >/dev/null 2>&1; then
+    printf '  Dashboard engine: python3 Hacker Mode + Fastfetch JSON\n'
     printf '  Anim engine     : python3 truecolor + POSIX sh fallback\n'
   else
+    printf '  Dashboard engine: Fastfetch native fallback\n'
     printf '  Anim engine     : POSIX sh + awk fallback\n'
   fi
   for _asset in kali-dragon.txt kali-dragon-compact.txt kali-wordmark.txt; do
@@ -124,6 +133,9 @@ KFF_THEME=${KFF_THEME:-cyber}
 KFF_LOGO_COLOR=${KFF_LOGO_COLOR:-gradient}
 KFF_LAYOUT=${KFF_LAYOUT:-auto}
 KFF_COLOR=${KFF_COLOR:-auto}
+KFF_ICONS=${KFF_ICONS:-auto}
+KFF_SHOW_IP=${KFF_SHOW_IP:-false}
+KFF_RAW_FASTFETCH=${KFF_RAW_FASTFETCH:-false}
 KFF_SHOW_BOOT=${KFF_SHOW_BOOT:-true}
 KFF_SHOW_SCAN=${KFF_SHOW_SCAN:-true}
 
@@ -133,6 +145,9 @@ _CLI_THEME=""
 _CLI_LOGO_COLOR=""
 _CLI_LAYOUT=""
 _CLI_COLOR=""
+_CLI_ICONS=""
+_CLI_SHOW_IP=""
+_CLI_RAW=""
 _CLI_SHOW_BOOT=""
 _CLI_SHOW_SCAN=""
 _CHECK_ONLY=0
@@ -186,6 +201,20 @@ while [ $# -gt 0 ]; do
     --layout=*)
       _CLI_LAYOUT=${1#--layout=}
       ;;
+    --icons)
+      [ $# -ge 2 ] || { printf 'Error: %s requires an argument.\n' "$1" >&2; exit 2; }
+      _CLI_ICONS=$2
+      shift
+      ;;
+    --icons=*)
+      _CLI_ICONS=${1#--icons=}
+      ;;
+    --show-ip)
+      _CLI_SHOW_IP="true"
+      ;;
+    --raw-fastfetch)
+      _CLI_RAW="true"
+      ;;
     --no-boot)
       _CLI_SHOW_BOOT="false"
       ;;
@@ -225,12 +254,15 @@ kff_load_user_config
 [ -n "$_CLI_LOGO_COLOR" ] && KFF_LOGO_COLOR=$_CLI_LOGO_COLOR
 [ -n "$_CLI_LAYOUT" ] && KFF_LAYOUT=$_CLI_LAYOUT
 [ -n "$_CLI_COLOR" ] && KFF_COLOR=$_CLI_COLOR
+[ -n "$_CLI_ICONS" ] && KFF_ICONS=$_CLI_ICONS
+[ -n "$_CLI_SHOW_IP" ] && KFF_SHOW_IP=$_CLI_SHOW_IP
+[ -n "$_CLI_RAW" ] && KFF_RAW_FASTFETCH=$_CLI_RAW
 [ -n "$_CLI_SHOW_BOOT" ] && KFF_SHOW_BOOT=$_CLI_SHOW_BOOT
 [ -n "$_CLI_SHOW_SCAN" ] && KFF_SHOW_SCAN=$_CLI_SHOW_SCAN
 
-export KFF_SPEED KFF_THEME KFF_LOGO_COLOR KFF_LAYOUT KFF_COLOR KFF_SHOW_BOOT KFF_SHOW_SCAN
+export KFF_SPEED KFF_THEME KFF_LOGO_COLOR KFF_LAYOUT KFF_COLOR KFF_ICONS KFF_SHOW_IP KFF_RAW_FASTFETCH KFF_SHOW_BOOT KFF_SHOW_SCAN
 
-for _lib in renderer.sh system-info.sh animation.sh startup.sh; do
+for _lib in renderer.sh icons.sh system-info.sh animation.sh startup.sh; do
   if [ ! -r "$KFF_SHARE_DIR/scripts/$_lib" ]; then
     printf 'Error: missing KaliFastfetch library: %s/scripts/%s\n' "$KFF_SHARE_DIR" "$_lib" >&2
     exit 1

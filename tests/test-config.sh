@@ -17,18 +17,21 @@ assert_ok() {
   fi
 }
 
-# 1. POSIX sh syntax check
+# 1. POSIX sh syntax check & Python AST check
 for f in \
   "$ROOT/install.sh" \
   "$ROOT/uninstall.sh" \
   "$ROOT/bin/kalifastfetch" \
   "$ROOT/scripts/animation.sh" \
+  "$ROOT/scripts/icons.sh" \
   "$ROOT/scripts/renderer.sh" \
   "$ROOT/scripts/startup.sh" \
   "$ROOT/scripts/system-info.sh"
 do
   assert_ok "POSIX sh -n syntax: $(basename -- "$f")" sh -n "$f"
 done
+
+assert_ok "Python3 AST syntax: dashboard.py" python3 -c "import ast,sys; ast.parse(open(sys.argv[1], encoding='utf-8').read())" "$ROOT/scripts/dashboard.py"
 
 # 2. Zsh syntax compatibility check if zsh is installed
 if command -v zsh >/dev/null 2>&1; then

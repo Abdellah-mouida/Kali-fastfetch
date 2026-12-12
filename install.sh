@@ -227,6 +227,8 @@ for _req in \
   "$SCRIPT_DIR/assets/kali-dragon-compact.txt" \
   "$SCRIPT_DIR/assets/kali-wordmark.txt" \
   "$SCRIPT_DIR/scripts/animation.sh" \
+  "$SCRIPT_DIR/scripts/dashboard.py" \
+  "$SCRIPT_DIR/scripts/icons.sh" \
   "$SCRIPT_DIR/scripts/renderer.sh" \
   "$SCRIPT_DIR/scripts/startup.sh" \
   "$SCRIPT_DIR/scripts/system-info.sh"
@@ -278,10 +280,12 @@ cp "$SCRIPT_DIR/assets/kali-dragon-compact.txt" "$KFF_SHARE_DIR/assets/kali-drag
 cp "$SCRIPT_DIR/assets/kali-wordmark.txt" "$KFF_SHARE_DIR/assets/kali-wordmark.txt"
 
 cp "$SCRIPT_DIR/scripts/animation.sh" "$KFF_SHARE_DIR/scripts/animation.sh"
+cp "$SCRIPT_DIR/scripts/dashboard.py" "$KFF_SHARE_DIR/scripts/dashboard.py"
+cp "$SCRIPT_DIR/scripts/icons.sh" "$KFF_SHARE_DIR/scripts/icons.sh"
 cp "$SCRIPT_DIR/scripts/renderer.sh" "$KFF_SHARE_DIR/scripts/renderer.sh"
 cp "$SCRIPT_DIR/scripts/startup.sh" "$KFF_SHARE_DIR/scripts/startup.sh"
 cp "$SCRIPT_DIR/scripts/system-info.sh" "$KFF_SHARE_DIR/scripts/system-info.sh"
-chmod 755 "$KFF_SHARE_DIR/scripts/"*.sh
+chmod 755 "$KFF_SHARE_DIR/scripts/"*.sh "$KFF_SHARE_DIR/scripts/dashboard.py"
 
 cp "$SCRIPT_DIR/config/config.jsonc" "$KFF_SHARE_DIR/config/config.jsonc"
 cp "$SCRIPT_DIR/config/kalifastfetch.conf" "$KFF_SHARE_DIR/config/kalifastfetch.conf"
