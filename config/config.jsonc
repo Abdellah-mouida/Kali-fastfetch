@@ -1,0 +1,186 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file",
+    "source": "$HOME/.local/share/kalifastfetch/assets/kali-dragon.txt",
+    "color": {
+      "1": "#00D7FF"
+    },
+    "padding": {
+      "top": 0,
+      "left": 1,
+      "right": 3
+    }
+  },
+  "display": {
+    "separator": " │ ",
+    "color": {
+      "keys": "#00D7FF",
+      "title": "#8FCBFF",
+      "output": "#E6F1FF",
+      "separator": "#367BF5"
+    },
+    "key": {
+      "width": 12
+    },
+    "bar": {
+      "char": {
+        "elapsed": "█",
+        "total": "░"
+      },
+      "border": {
+        "left": "",
+        "right": ""
+      },
+      "width": 10
+    },
+    "percent": {
+      "type": 3,
+      "color": {
+        "green": "#32D583",
+        "yellow": "#FFB547",
+        "red": "#FF5A70"
+      }
+    }
+  },
+  "modules": [
+    {
+      "type": "title",
+      "color": {
+        "user": "#00D7FF",
+        "at": "#8195AE",
+        "host": "#A78BFA"
+      }
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;54;123;245}━━ {#38;2;143;203;255}SYSTEM {#38;2;54;123;245}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    },
+    {
+      "type": "os",
+      "key": "OS"
+    },
+    {
+      "type": "host",
+      "key": "Host"
+    },
+    {
+      "type": "kernel",
+      "key": "Kernel"
+    },
+    {
+      "type": "uptime",
+      "key": "Uptime"
+    },
+    {
+      "type": "packages",
+      "key": "Packages"
+    },
+    {
+      "type": "shell",
+      "key": "Shell"
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;54;123;245}━━ {#38;2;143;203;255}WORKSPACE {#38;2;54;123;245}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    },
+    {
+      "type": "display",
+      "key": "Display"
+    },
+    {
+      "type": "de",
+      "key": "DE"
+    },
+    {
+      "type": "wm",
+      "key": "WM"
+    },
+    {
+      "type": "theme",
+      "key": "GTK Theme"
+    },
+    {
+      "type": "icons",
+      "key": "Icons"
+    },
+    {
+      "type": "font",
+      "key": "Font"
+    },
+    {
+      "type": "terminal",
+      "key": "Terminal"
+    },
+    {
+      "type": "terminalfont",
+      "key": "Term Font"
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;54;123;245}━━ {#38;2;143;203;255}HARDWARE {#38;2;54;123;245}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    },
+    {
+      "type": "cpu",
+      "key": "CPU"
+    },
+    {
+      "type": "gpu",
+      "key": "GPU"
+    },
+    {
+      "type": "memory",
+      "key": "RAM",
+      "percent": {
+        "type": 3,
+        "green": 50,
+        "yellow": 75
+      }
+    },
+    {
+      "type": "swap",
+      "key": "Swap",
+      "percent": {
+        "type": 3,
+        "green": 50,
+        "yellow": 75
+      }
+    },
+    {
+      "type": "disk",
+      "key": "Disk",
+      "folders": "/",
+      "percent": {
+        "type": 3,
+        "green": 65,
+        "yellow": 85
+      }
+    },
+    {
+      "type": "battery",
+      "key": "Battery",
+      "percent": {
+        "type": 3,
+        "green": 50,
+        "yellow": 25
+      }
+    },
+    {
+      "type": "custom",
+      "format": "{#38;2;54;123;245}━━ {#38;2;143;203;255}NETWORK {#38;2;54;123;245}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    },
+    {
+      "type": "localip",
+      "key": "Local IP",
+      "defaultRouteOnly": true,
+      "showIpv4": true,
+      "showIpv6": false,
+      "format": "{ifname} • {ipv4}"
+    },
+    "break",
+    {
+      "type": "colors",
+      "symbol": "circle"
+    }
+  ]
+}
