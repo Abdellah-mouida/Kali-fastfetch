@@ -17,11 +17,12 @@ A polished, animated **Kali Linux Fastfetch** customization suite combining the 
 ## Features
 
 - **Exact High-Detail Braille Kali Dragon**: Preserves the full 88×33 UTF-8 Braille dragon (`assets/kali-dragon.txt`) with an auto-selected 53×20 Braille compact variant (`assets/kali-dragon-compact.txt`) for smaller terminal windows, vertically anchored to a structural spine that connects logo and telemetry into one unified console.
-- **Unified Kali Cybersecurity Console (`scripts/dashboard.py`)**: Organizes live Fastfetch telemetry and real sysfs/procfs network probes into four breathable, clearly spaced sections:
+- **Unified Kali Cybersecurity Console (`scripts/dashboard.py`)**: Organizes live Fastfetch telemetry and real sysfs/procfs network probes into four breathable, column-aligned sections with a single global separator column (`│`) and truecolor gradient resource meters (`▕█████░░░░░▏`):
   - `[01] 󰣇 SYSTEM` — OS/architecture, kernel, uptime + host model, DE/WM + protocol, shell
-  - `[02] 󰻠 HARDWARE` — CPU + real per-core utilization bar, GPU (`ACTIVE`), Memory, Swap, Root Storage, and Battery/AC bars
-  - `[03] 󰖟 NETWORK` — Active interface (`ONLINE` / `OFFLINE`), real Wi-Fi signal/wired link speed, and privacy-safe IP display (`IP REDACTED (--show-ip)` by default)
+  - `[02] 󰻠 HARDWARE` — CPU (`ACTIVE`) + real per-core CPU Load meter, GPU (`ACTIVE`), Memory, Swap, Storage (`ext4`), and Power/Battery meters
+  - `[03] 󰖟 NETWORK` — Active interface (`ONLINE` / `OFFLINE`), privacy-safe IP Address (`IP REDACTED (--show-ip)` by default), and real Wi-Fi signal/wired link speed
   - `[04] 󰆍 ENVIRONMENT` — Terminal + display resolution/Hz, GTK & icon theme, installed packages, and detected toolchain (`python`, `go`, `rust`, `node`, `gcc`, `git`, `docker`, `nmap`, `msf`)
+- **Crimson → Magenta → Violet → Electric Blue → Cyan Identity**: Cohesive 5-stop ANSI 24-bit gradient progression across the Kali dragon, structural spine, section headers, and telemetry meters, with clean 256-color and 16-color fallbacks.
 - **Adaptive Nerd Font Icon System (`scripts/icons.sh`)**: Automatically detects Nerd Fonts via `fc-list` and falls back cleanly to 1-cell geometric Unicode (`◈ ▣ ◆ ◎ ▸ ▤ ◇ ▥ ◫ ⇄ ⏻`) or pure ASCII (`[U] [H] [O]`) without breaking box alignment.
 - **Multi-Stage Startup Animation**: Sweeping truecolor `K A L I` wordmark reveal, dynamic `[BOOT]` / `[OK]` checks, progressive dragon matrix reveal, and vertical cyber scan beam with clean `Ctrl+C` cleanup.
 - **Responsive Layout Engine**: Adapts cleanly across 1600×900 displays, 80-column terminals, and narrow panes (`full`, `compact`, `top`, `minimal`).
@@ -48,36 +49,37 @@ A polished, animated **Kali Linux Fastfetch** customization suite combining the 
 Hacker Mode dashboard (`kalifastfetch --info`, values collected dynamically by Fastfetch):
 
 ```text
-󰀄 <user>@<host>  │  LOCAL / INTERACTIVE                      AUTHENTICATED
+󰀄 <user>@<host>  │  LOCAL / INTERACTIVE                      ● AUTHENTICATED
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 [01] 󰣇 SYSTEM ──────────────────────────────────────────────────────────────
-  󰣇  OS         Kali GNU/Linux Rolling (x86_64)
-  󰒋  Kernel     Linux 7.2.15+kali-amd64
-  󰥔  Uptime     2d 0h 31m                                   <device model>
-  󰇄  DE / WM    GNOME 50.5 / Mutter (Wayland)
-  󰆍  Shell      zsh
+  󰣇  OS          │ Kali GNU/Linux Rolling (x86_64)
+  󰒋  Kernel      │ Linux 7.2.15+kali-amd64
+  󰥔  Uptime      │ 2d 1h 52m · <device model>
+  󰇄  DE / WM     │ GNOME 50.5 / Mutter (Wayland)
+  󰆍  Shell       │ zsh
 
 [02] 󰻠 HARDWARE ────────────────────────────────────────────────────────────
-  󰻠  CPU        <processor>                                 [█████░░░░░]  50%
-  󰢮  GPU        <graphics adapter>                                    ACTIVE
-  󰍛  Memory     <used> / <total>                            [████████░░]  80%
-  󰍛  Swap       <used> / <total>                            [████░░░░░░]  40%
-  󰋊  Storage    <used> / <total> (ext4)                     [█████░░░░░]  55%
-  󰁹  Power      AC Connected                                [██████████] 100%
+  󰻠  CPU         │ <processor>                                        ACTIVE
+  󰻠  CPU Load    │ ▕████░░░░░░░░░░▏  30%
+  󰢮  GPU         │ <graphics adapter>                                 ACTIVE
+  󰍛  Memory      │ ▕████████████░░▏  85% · <used> / <total>
+  󰍛  Swap        │ ▕█████░░░░░░░░░▏  35% · <used> / <total>
+  󰋊  Storage     │ ▕████████░░░░░░▏  55% · <used> / <total> · ext4
+  󰁹  Power       │ ▕██████████████▏ 100% · AC Connected
 
 [03] 󰖟 NETWORK ─────────────────────────────────────────────────────────────
-  󰖟  Interface  wlan0                                                   ONLINE
-  󰤨  Link       Wi-Fi · Signal 87% (-49 dBm)
-  󰒃  Local IP   IP REDACTED (--show-ip)
+  󰖟  Interface   │ wlan0 · ONLINE
+  󰩟  IP Address  │ IP REDACTED (--show-ip)
+  󰤨  Wi-Fi       │ CONNECTED · 81% (-53 dBm)
 
 [04] 󰆍 ENVIRONMENT ─────────────────────────────────────────────────────────
-  󰆍  Terminal   xterm-256color · 1600x900 @ 60Hz
-  󰏘  Theme      adw-gtk3-blue-dark · Flat-Remix-Blue-Dark
-  󰏖  Packages   3410 installed
-  󰆍  Toolchain  python 3.14 · go · rust · node · gcc · git
+  󰆍  Terminal    │ xterm-256color · 1600x900 @ 60Hz
+  󰏘  Theme       │ adw-gtk3-blue-dark · Flat-Remix-Blue-Dark
+  󰏖  Packages    │ 3410 installed
+  󰆍  Toolchain   │ python 3.14 · go · rust · node · gcc · git
 
-━━ ●  ●  ●  ●  ●  ●  ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ KALI // CONSOLE ━━
+━━ ●  ●  ●  ●  ●  ●  ●  ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━ KALI // WORKSTATION ━━
 ```
 
 ---

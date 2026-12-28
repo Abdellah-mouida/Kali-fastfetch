@@ -51,11 +51,14 @@ When `KFF_ICONS="auto"`:
 
 | Role | Hex | Usage |
 |---|---|---|
-| Kali Blue | `#367BF5` | Primary section headings (`SYSTEM`, `HARDWARE`, `NETWORK`, `ENVIRONMENT`), masthead rule |
-| Bright Cyan | `#00D7FF` | Section numbers `[01]..[04]`, username, interface & toolchain highlights |
-| White / Light Gray | `#E6F1FF` / `#BACADE` | Primary readable values & secondary hardware/theme details |
-| Muted Gray | `#8195AE` / `#445872` | Field labels, separators, horizontal rules, structural spine |
-| Semantic Status | `#32D583` / `#FFB547` / `#FF5A70` | Healthy (`ONLINE`/`ACTIVE`), warnings, critical usage bars |
+| Crimson Red | `#E11D48` | Gradient origin, section indices `[01]..[04]`, CPU/OS accents |
+| Magenta | `#D946EF` | Spectrum transition, section glyph highlights |
+| Violet | `#8B5CF6` | Mid-spectrum gradient, hostname, divider & separator accents |
+| Kali Electric Blue | `#367BF5` | Section header spectrum, memory/swap accents, structural spine |
+| Bright Cyan | `#00D7FF` | Spectrum destination, username, network/toolchain highlights |
+| White / Light Gray | `#F0F6FF` / `#B8C6DA` | Primary readable values & secondary hardware/theme details |
+| Muted Gray / Dim | `#7A8DA6` / `#3A465C` | Field labels, inactive meter track, horizontal rules |
+| Semantic Status | `#32D583` / `#FFB547` / `#FF5A70` | Healthy (`ONLINE`/`ACTIVE`/`AUTHENTICATED`), warnings, critical usage |
 
 ---
 
