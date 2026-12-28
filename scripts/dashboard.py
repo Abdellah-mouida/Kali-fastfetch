@@ -2,7 +2,9 @@
 """KaliFastfetch Cybersecurity Console Renderer.
 
 Transforms live Fastfetch JSON telemetry and local Linux sysfs/procfs probes
-into a unified Kali Linux workstation console aligned with the Kali dragon.
+into a unified column-aligned Kali workstation dashboard with Crimson -> Magenta
+-> Violet -> Electric Blue -> Cyan truecolor gradients and sophisticated
+resource telemetry meters.
 """
 
 import json
@@ -13,20 +15,26 @@ import sys
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
-# Cohesive Kali-inspired AMOLED palette:
-# - Kali Blue: primary headings & identity accents
-# - Cyan: secondary technical & network highlights
-# - White / Light Gray: primary readable values
-# - Muted Gray: labels, rules, and secondary metadata
-# - Green / Yellow / Red: semantic health & threshold indicators
+# Distinctive Crimson -> Magenta -> Violet -> Electric Blue -> Cyan spectrum
+GRADIENT_STOPS = [
+    (225, 29, 72),   # Crimson red  #E11D48
+    (217, 70, 239),  # Magenta      #D946EF
+    (139, 92, 246),  # Violet       #8B5CF6
+    (54, 123, 245),  # Electric blue #367BF5
+    (0, 215, 255),   # Bright cyan  #00D7FF
+]
+
 PALETTE = {
+    "crimson": (225, 29, 72),      # #E11D48
+    "magenta": (217, 70, 239),     # #D946EF
+    "violet": (139, 92, 246),      # #8B5CF6
     "kali_blue": (54, 123, 245),   # #367BF5
     "cyan": (0, 215, 255),         # #00D7FF
-    "white": (230, 241, 255),      # #E6F1FF
-    "light_gray": (186, 202, 222), # #BACADE
-    "muted": (129, 149, 174),      # #8195AE
-    "rule": (68, 88, 114),         # #445872
-    "violet": (167, 139, 250),     # #A78BFA (subtle dragon gradient tail)
+    "white": (240, 246, 255),      # #F0F6FF
+    "light_gray": (184, 198, 218), # #B8C6DA
+    "muted": (122, 141, 166),      # #7A8DA6
+    "dim_track": (58, 70, 92),     # #3A465C
+    "rule": (68, 84, 110),         # #44546E
     "green": (50, 213, 131),       # #32D583
     "yellow": (255, 181, 71),      # #FFB547
     "red": (255, 90, 112),         # #FF5A70
@@ -43,6 +51,7 @@ ICONS = {
         "kernel": "󰒋",
         "uptime": "󰥔",
         "desktop": "󰇄",
+        "wm": "󰒃",
         "shell": "󰆍",
         "cpu": "󰻠",
         "gpu": "󰢮",
@@ -51,12 +60,13 @@ ICONS = {
         "battery": "󰁹",
         "iface": "󰖟",
         "wifi": "󰤨",
-        "security": "󰒃",
+        "ip": "󰩟",
         "theme": "󰏘",
         "packages": "󰏖",
         "term": "󰆍",
+        "display": "󰍹",
         "dot": "●",
-        "marker": "◆",
+        "node": "◈",
     },
     "unicode": {
         "system": "◆",
@@ -68,6 +78,7 @@ ICONS = {
         "kernel": "◎",
         "uptime": "◷",
         "desktop": "▤",
+        "wm": "◊",
         "shell": "▸",
         "cpu": "◈",
         "gpu": "◇",
@@ -76,23 +87,25 @@ ICONS = {
         "battery": "⏻",
         "iface": "⇄",
         "wifi": "◉",
-        "security": "◊",
+        "ip": "◎",
         "theme": "◐",
         "packages": "▫",
         "term": "▸",
+        "display": "▭",
         "dot": "●",
-        "marker": "◆",
+        "node": "◈",
     },
     "ascii": {
-        "system": "[SYS]",
-        "hardware": "[HW]",
-        "network": "[NET]",
-        "env": "[ENV]",
+        "system": "",
+        "hardware": "",
+        "network": "",
+        "env": "",
         "user": "[U]",
         "host": "[H]",
         "kernel": "[K]",
         "uptime": "[T]",
         "desktop": "[D]",
+        "wm": "[W]",
         "shell": "[$]",
         "cpu": "[C]",
         "gpu": "[G]",
@@ -100,19 +113,37 @@ ICONS = {
         "disk": "[S]",
         "battery": "[B]",
         "iface": "[N]",
-        "wifi": "[W]",
-        "security": "[#]",
+        "wifi": "[~]",
+        "ip": "[@]",
         "theme": "[A]",
         "packages": "[P]",
         "term": "[>]",
+        "display": "[R]",
         "dot": "*",
-        "marker": ">",
+        "node": "+",
     },
 }
 
 
 def vis_len(s: str) -> int:
     return len(ANSI_RE.sub("", s))
+
+
+def lerp(a: int, b: int, t: float) -> int:
+    t = max(0.0, min(1.0, t))
+    return int(a + (b - a) * t)
+
+
+def sample_spectrum(t: float, stops=None) -> tuple[int, int, int]:
+    stops = stops or GRADIENT_STOPS
+    t = max(0.0, min(1.0, t))
+    if len(stops) == 1:
+        return stops[0]
+    scaled = t * (len(stops) - 1)
+    idx = min(len(stops) - 2, int(scaled))
+    u = scaled - idx
+    c0, c1 = stops[idx], stops[idx + 1]
+    return (lerp(c0[0], c1[0], u), lerp(c0[1], c1[1], u), lerp(c0[2], c1[2], u))
 
 
 def truncate_plain(s: str, max_len: int, unicode_ok: bool = True) -> str:
@@ -153,50 +184,77 @@ class Stylist:
             return text
         return f"{self.fg(rgb, bold)}{text}{self.rst()}"
 
+    def gradient_text(self, text: str, stops=None, bold: bool = False, reverse: bool = False) -> str:
+        if self.color_mode == "none" or not text:
+            return text
+        if self.color_mode != "truecolor":
+            # Avoid per-char escapes in 256/16-color terminals; pick midpoint accent cleanly
+            mid = sample_spectrum(0.45, stops)
+            return self.paint(text, mid, bold=bold)
+        n = len(text)
+        parts = []
+        last_rgb = None
+        for i, ch in enumerate(text):
+            if ch == " ":
+                parts.append(ch)
+                continue
+            t = i / max(1, n - 1)
+            if reverse:
+                t = 1.0 - t
+            rgb = sample_spectrum(t, stops)
+            if rgb != last_rgb:
+                parts.append(self.fg(rgb, bold=bold))
+                last_rgb = rgb
+            parts.append(ch)
+        if last_rgb is not None:
+            parts.append(self.rst())
+        return "".join(parts)
+
     @staticmethod
     def _to_256(r: int, g: int, b: int) -> int:
+        if r > 200 and g < 80 and b < 110:
+            return 197  # crimson
+        if r > 180 and b > 200 and g < 120:
+            return 165  # magenta
+        if r > 120 and b > 210 and g < 150:
+            return 135  # violet
         if r < 40 and g > 180:
-            return 45
+            return 45   # cyan
         if r < 90 and b > 200:
-            return 33
-        if r > 140 and b > 220 and g < 170:
-            return 141
+            return 33   # electric blue
         if g > 190 and r < 80:
-            return 48
+            return 48   # green
         if r > 200 and g > 150 and b < 120:
-            return 215
+            return 215  # yellow
         if r > 200 and g < 120:
-            return 204
+            return 204  # red
         if r > 210 and g > 210:
-            return 255
+            return 255  # white
         if r > 160 and g > 180:
-            return 251
-        if r < 90 and g < 105:
-            return 240
-        return 103
+            return 251  # light gray
+        if r < 85 and g < 95:
+            return 239  # dim track / rule
+        return 103      # muted gray
 
     @staticmethod
     def _to_ansi(r: int, g: int, b: int) -> int:
+        if r > 180 and g < 100 and b < 110:
+            return 91   # bright red
+        if r > 140 and b > 180 and g < 150:
+            return 95   # magenta/violet
         if r < 40 and g > 180:
-            return 96
+            return 96   # cyan
         if r < 90 and b > 200:
-            return 94
-        if r > 140 and b > 220 and g < 170:
-            return 95
+            return 94   # blue
         if g > 190 and r < 80:
-            return 92
+            return 92   # green
         if r > 200 and g > 150 and b < 120:
-            return 93
+            return 93   # yellow
         if r > 200 and g < 120:
-            return 91
+            return 91   # red
         if r < 145 and g < 165 and b < 190:
-            return 90 if r < 90 else 37
+            return 90 if r < 85 else 37
         return 97
-
-
-def lerp(a: int, b: int, t: float) -> int:
-    t = max(0.0, min(1.0, t))
-    return int(a + (b - a) * t)
 
 
 def colorize_dragon(lines: list[str], scheme: str, stylist: Stylist) -> list[str]:
@@ -217,12 +275,8 @@ def colorize_dragon(lines: list[str], scheme: str, stylist: Stylist) -> list[str
         elif scheme == "mono":
             rgb = PALETTE["white"]
         else:
-            if t <= 0.55:
-                u = t / 0.55
-                rgb = (lerp(0, 54, u), lerp(215, 123, u), lerp(255, 245, u))
-            else:
-                u = (t - 0.55) / 0.45
-                rgb = (lerp(54, 167, u), lerp(123, 139, u), lerp(245, 250, u))
+            # Crimson -> Magenta -> Violet -> Electric Blue -> Cyan across dragon silhouette
+            rgb = sample_spectrum(t, GRADIENT_STOPS)
         out.append(stylist.paint(line, rgb, bold=True))
     return out
 
@@ -262,20 +316,55 @@ def threshold_color(pct: float, invert: bool = False):
     return PALETTE["red"]
 
 
-def render_bar(pct: float, width: int, stylist: Stylist, invert: bool = False) -> str:
+def render_meter(
+    pct: float,
+    bar_w: int,
+    stylist: Stylist,
+    invert: bool = False,
+    detail: str = "",
+) -> str:
+    """Render an aligned gradient telemetry meter: ▕████████░░▏  75% · detail"""
     pct_clamped = max(0.0, min(100.0, pct))
-    filled = int(round((pct_clamped / 100.0) * width))
-    empty = width - filled
+    filled = int(round((pct_clamped / 100.0) * bar_w))
+    empty = bar_w - filled
+
     if stylist.ascii_mode:
-        ch_fill, ch_empty = "#", "-"
+        lb, rb, ch_fill, ch_empty = "[", "]", "#", "-"
     elif stylist.theme == "amoled":
-        ch_fill, ch_empty = "━", "─"
+        lb, rb, ch_fill, ch_empty = "▕", "▏", "━", "─"
     else:
-        ch_fill, ch_empty = "█", "░"
-    col = threshold_color(pct_clamped, invert=invert)
-    bar_str = stylist.paint(ch_fill * filled, col, bold=True) + stylist.paint(ch_empty * empty, PALETTE["rule"])
-    pct_str = stylist.paint(f"{int(round(pct_clamped)):3d}%", col, bold=True)
-    return f"{stylist.paint('[', PALETTE['muted'])}{bar_str}{stylist.paint(']', PALETTE['muted'])} {pct_str}"
+        lb, rb, ch_fill, ch_empty = "▕", "▏", "█", "░"
+
+    # Filled segment flows Crimson -> Magenta -> Violet -> Electric Blue -> Cyan (or Cyan->Blue->Green for healthy battery)
+    if stylist.color_mode == "truecolor" and filled > 0:
+        meter_parts = []
+        # Map each filled cell across the spectrum proportional to bar position
+        stops = (
+            [PALETTE["kali_blue"], PALETTE["cyan"], PALETTE["green"]]
+            if invert
+            else GRADIENT_STOPS
+        )
+        for i in range(filled):
+            t = i / max(1, bar_w - 1)
+            rgb = sample_spectrum(t, stops)
+            meter_parts.append(stylist.fg(rgb, bold=True) + ch_fill)
+        meter_parts.append(stylist.rst())
+        fill_str = "".join(meter_parts)
+    else:
+        col = threshold_color(pct_clamped, invert=invert)
+        fill_str = stylist.paint(ch_fill * filled, col, bold=True)
+
+    empty_str = stylist.paint(ch_empty * empty, PALETTE["dim_track"])
+    cap_l = stylist.paint(lb, PALETTE["rule"])
+    cap_r = stylist.paint(rb, PALETTE["rule"])
+
+    sem_col = threshold_color(pct_clamped, invert=invert)
+    pct_str = stylist.paint(f"{int(round(pct_clamped)):3d}%", sem_col, bold=True)
+    meter = f"{cap_l}{fill_str}{empty_str}{cap_r} {pct_str}"
+    if detail:
+        sep = stylist.paint("·", PALETTE["rule"])
+        meter = f"{meter} {sep} {detail}"
+    return meter
 
 
 def clean_theme_name(raw: str) -> str:
@@ -318,9 +407,7 @@ def probe_network_details(ifname: str) -> tuple[str, str]:
         except OSError:
             pass
 
-    is_wireless = os.path.isdir(f"/sys/class/net/{ifname}/wireless")
-    if is_wireless:
-        # Parse /proc/net/wireless for genuine signal strength
+    if os.path.isdir(f"/sys/class/net/{ifname}/wireless"):
         try:
             with open("/proc/net/wireless", "r", encoding="utf-8") as fh:
                 for ln in fh.readlines()[2:]:
@@ -329,10 +416,10 @@ def probe_network_details(ifname: str) -> tuple[str, str]:
                         link_val = float(cols[2].rstrip("."))
                         sig_dbm = int(float(cols[3].rstrip(".")))
                         pct = max(0, min(100, int(round(link_val / 70.0 * 100.0))))
-                        return (f"Wi-Fi · Signal {pct}% ({sig_dbm} dBm)", "ONLINE")
+                        return (f"CONNECTED · {pct}% ({sig_dbm} dBm)", "ONLINE")
         except (OSError, ValueError, IndexError):
             pass
-        return ("Wi-Fi · Connected", "ONLINE" if operstate == "up" else operstate.upper())
+        return ("CONNECTED", "ONLINE" if operstate == "up" else operstate.upper())
 
     speed_path = f"/sys/class/net/{ifname}/speed"
     if os.path.isfile(speed_path):
@@ -340,14 +427,14 @@ def probe_network_details(ifname: str) -> tuple[str, str]:
             with open(speed_path, "r", encoding="utf-8") as fh:
                 spd = int(fh.read().strip())
                 if spd > 0:
-                    return (f"Wired · {spd} Mbps", "ONLINE" if operstate == "up" else operstate.upper())
+                    return (f"CONNECTED · {spd} Mbps", "ONLINE" if operstate == "up" else operstate.upper())
         except (OSError, ValueError):
             pass
 
-    return (f"Link {operstate.upper()}", "ONLINE" if operstate == "up" else operstate.upper())
+    return (operstate.upper(), "ONLINE" if operstate == "up" else operstate.upper())
 
 
-def probe_dev_tools() -> str:
+def probe_dev_tools(max_items: int = 6) -> str:
     """Detect real development and security tools available on PATH."""
     candidates = [
         ("python3", f"python {sys.version_info.major}.{sys.version_info.minor}"),
@@ -363,66 +450,30 @@ def probe_dev_tools() -> str:
     found = [label for binary, label in candidates if shutil.which(binary)]
     if not found:
         return "Standard POSIX"
-    return " · ".join(found[:6])
+    return " · ".join(found[:max_items])
 
 
 def build_console_panel(data: dict, panel_w: int, stylist: Stylist, show_ip: bool) -> list[str]:
-    """Render an open-framed, 4-section cybersecurity console aligned to ~31-33 rows."""
+    """Render a unified column-aligned cybersecurity console.
+
+    Every row across ALL sections shares the exact same:
+    - left margin (2 spaces)
+    - icon column (1-char glyph + 2 spaces, or omitted cleanly in ASCII mode)
+    - label width (dynamically computed from the global max label length)
+    - separator column (`│` or `|`)
+    - value starting column (and aligned resource bar start/end columns)
+    """
     ic = ICONS[stylist.icon_mode]
     hz = "-" if stylist.ascii_mode else "─"
     heavy_hz = "=" if stylist.ascii_mode else "━"
-    rail = "|" if stylist.ascii_mode else "│"
+    vsep_ch = "|" if stylist.ascii_mode else "│"
 
-    accent_head = PALETTE["kali_blue"]
-    accent_sec = PALETTE["cyan"]
     lbl_col = PALETTE["muted"]
     val_col = PALETTE["white"]
     sec_val_col = PALETTE["light_gray"]
     rule_col = PALETTE["rule"]
 
-    lbl_w = 10 if panel_w >= 54 else 8
-    bar_w = 10 if panel_w >= 58 else 8
-
-    # Helpers to format consistent rows inside the unified panel
-    def format_row(glyph: str, label: str, val_styled: str, right_styled: str = "", glyph_col=None) -> str:
-        g_col = glyph_col or PALETTE["muted"]
-        if stylist.ascii_mode:
-            prefix = stylist.paint(f"  {label:<{lbl_w}}", lbl_col)
-        else:
-            prefix = f"  {stylist.paint(glyph, g_col)}  {stylist.paint(f'{label:<{lbl_w}}', lbl_col)}"
-        left = f"{prefix} {val_styled}"
-        if right_styled:
-            l_vis = vis_len(left)
-            r_vis = vis_len(right_styled)
-            if l_vis + 2 + r_vis > panel_w:
-                max_val = max(8, panel_w - vis_len(prefix) - 1 - r_vis - 2)
-                val_plain = ANSI_RE.sub("", val_styled)
-                if len(val_plain) > max_val:
-                    left = f"{prefix} {stylist.paint(truncate_plain(val_plain, max_val, not stylist.ascii_mode), val_col)}"
-                    l_vis = vis_len(left)
-            gap = max(1, panel_w - l_vis - r_vis)
-            return f"{left}{' ' * gap}{right_styled}"
-        if vis_len(left) > panel_w:
-            p_vis = vis_len(prefix) + 1
-            val_plain = ANSI_RE.sub("", val_styled)
-            return f"{prefix} {stylist.paint(truncate_plain(val_plain, max(6, panel_w - p_vis), not stylist.ascii_mode), val_col)}"
-        return left
-
-    def section_header(num: str, glyph: str, title: str) -> str:
-        if stylist.ascii_mode:
-            head_left = stylist.paint(f"[{num}] {title}", accent_head, bold=True)
-        else:
-            head_left = (
-                stylist.paint(f"[{num}]", accent_sec, bold=True)
-                + " "
-                + stylist.paint(glyph, accent_head, bold=True)
-                + " "
-                + stylist.paint(title, accent_head, bold=True)
-            )
-        rem = max(3, panel_w - vis_len(head_left) - 1)
-        return f"{head_left} {stylist.paint(hz * rem, rule_col)}"
-
-    # Gather live Fastfetch telemetry
+    # Collect raw telemetry first so all rows and label widths are computed uniformly
     title_res = data.get("Title", {})
     user = title_res.get("userName") or os.environ.get("USER", "user")
     host_name = title_res.get("hostName") or os.uname().nodename
@@ -434,15 +485,20 @@ def build_console_panel(data: dict, panel_w: int, stylist: Stylist, show_ip: boo
     kern_rel = kern_res.get("release", "")
     kern_arch = kern_res.get("architecture", "")
     kern_str = f"{kern_res.get('name', 'Linux')} {kern_rel}".strip()
+    os_disp = f"{os_name} ({kern_arch})" if kern_arch else os_name
 
     up_str = format_uptime(data.get("Uptime", {}).get("uptime", 0))
+    host_res = data.get("Host", {})
+    host_model = " ".join(x for x in [host_res.get("family", ""), host_res.get("name", "")] if x).strip() or host_res.get("vendor", "Generic Host")
+    up_disp = f"{up_str} · {host_model}" if panel_w >= 54 else up_str
+
     wm_res = data.get("WM", {})
     de_res = data.get("DE", {})
     de_str = f"{de_res.get('prettyName', '')} {de_res.get('version', '')}".strip()
     wm_str = wm_res.get("prettyName", "")
     proto = wm_res.get("protocolName") or os.environ.get("XDG_SESSION_TYPE", "")
     de_wm = " / ".join(x for x in [de_str, wm_str] if x) or "Headless / TTY"
-    if proto and panel_w >= 56:
+    if proto and panel_w >= 54:
         de_wm = f"{de_wm} ({proto})"
 
     sh_res = data.get("Shell", {})
@@ -455,79 +511,42 @@ def build_console_panel(data: dict, panel_w: int, stylist: Stylist, show_ip: boo
     else:
         sh_str = f"{sh_name} {sh_ver}".strip()
 
-    host_res = data.get("Host", {})
-    host_model = " ".join(x for x in [host_res.get("family", ""), host_res.get("name", "")] if x).strip() or host_res.get("vendor", "Generic Host")
-
-    # Masthead anchored at the top of the panel
-    priv_badge = (
-        stylist.paint("ROOT", PALETTE["red"], bold=True)
-        if uid == 0
-        else stylist.paint("AUTHENTICATED", PALETTE["green"], bold=True)
-    )
-    sess_badge = stylist.paint(detect_session_label(), lbl_col)
-    identity_left = (
-        stylist.paint(ic["user"] + " ", accent_sec, bold=True)
-        + stylist.paint(user, accent_sec, bold=True)
-        + stylist.paint("@", lbl_col)
-        + stylist.paint(host_name, accent_head, bold=True)
-        + (f"  {stylist.paint(rail, rule_col)}  {sess_badge}" if panel_w >= 62 else "")
-    )
-    r_pad = max(1, panel_w - vis_len(identity_left) - vis_len(priv_badge))
-    masthead = f"{identity_left}{' ' * r_pad}{priv_badge}" if panel_w >= 48 else identity_left
-    top_rule = stylist.paint(heavy_hz * panel_w, accent_head)
-
-    lines: list[str] = [masthead, top_rule, ""]
-
-    # ── 01 · SYSTEM ──────────────────────────────────────────────
-    lines.append(section_header("01", ic["system"], "SYSTEM"))
-    os_disp = f"{os_name} ({kern_arch})" if kern_arch else os_name
-    lines.append(format_row(ic["system"], "OS", stylist.paint(os_disp, val_col, bold=True)))
-    lines.append(format_row(ic["kernel"], "Kernel", stylist.paint(kern_str, val_col)))
-    lines.append(format_row(ic["uptime"], "Uptime", stylist.paint(up_str, val_col), stylist.paint(host_model, sec_val_col) if panel_w >= 54 else ""))
-    lines.append(format_row(ic["desktop"], "DE / WM", stylist.paint(de_wm, val_col)))
-    lines.append(format_row(ic["shell"], "Shell", stylist.paint(sh_str, val_col)))
-    lines.append("")
-
-    # ── 02 · HARDWARE ────────────────────────────────────────────
-    lines.append(section_header("02", ic["hardware"], "HARDWARE"))
     cpu_res = data.get("CPU", {})
     cpu_base = (cpu_res.get("cpu") or "Unknown CPU").replace("(R)", "").replace("(TM)", "").replace("  ", " ").strip()
     cores_l = cpu_res.get("cores", {}).get("logical")
-    cpu_name = f"{cpu_base} ({cores_l}c)" if (cores_l and panel_w >= 62) else cpu_base
+    cpu_name = f"{cpu_base} ({cores_l}c)" if (cores_l and panel_w >= 58) else cpu_base
     cpu_usage_list = data.get("CPUUsage", [])
     cpu_pct = None
     if isinstance(cpu_usage_list, list) and cpu_usage_list:
         vals = [float(v) for v in cpu_usage_list if isinstance(v, (int, float))]
         if vals:
             cpu_pct = sum(vals) / len(vals)
-    cpu_right = render_bar(cpu_pct, bar_w, stylist) if cpu_pct is not None else stylist.paint("ACTIVE", PALETTE["green"], bold=True)
-    lines.append(format_row(ic["cpu"], "CPU", stylist.paint(cpu_name, val_col), cpu_right))
 
     gpu_list = data.get("GPU", [])
     gpu_str = "None detected"
-    gpu_right = ""
+    gpu_active = False
     if isinstance(gpu_list, list) and gpu_list:
         g0 = gpu_list[0]
         gpu_str = " ".join(x for x in [g0.get("vendor", ""), g0.get("name", "")] if x).strip() or "GPU"
-        gpu_right = stylist.paint("ACTIVE", PALETTE["green"], bold=True)
-    lines.append(format_row(ic["gpu"], "GPU", stylist.paint(gpu_str, val_col), gpu_right if panel_w >= 54 else ""))
+        gpu_active = True
 
     mem_res = data.get("Memory", {})
     mem_tot = mem_res.get("total", 0) or 0
     mem_used = mem_res.get("used", 0) or 0
     mem_pct = (mem_used / mem_tot * 100.0) if mem_tot > 0 else 0.0
     mem_txt = f"{format_bytes(mem_used)} / {format_bytes(mem_tot)}" if mem_tot > 0 else "N/A"
-    lines.append(format_row(ic["ram"], "Memory", stylist.paint(mem_txt, val_col), render_bar(mem_pct, bar_w, stylist) if mem_tot > 0 else ""))
 
     swap_list = data.get("Swap", [])
     swap_used = sum((s.get("used", 0) or 0) for s in swap_list) if isinstance(swap_list, list) else 0
     swap_tot = sum((s.get("total", 0) or 0) for s in swap_list) if isinstance(swap_list, list) else 0
     swap_pct = (swap_used / swap_tot * 100.0) if swap_tot > 0 else 0.0
     swap_txt = f"{format_bytes(swap_used)} / {format_bytes(swap_tot)}" if swap_tot > 0 else "Disabled"
-    lines.append(format_row(ic["ram"], "Swap", stylist.paint(swap_txt, sec_val_col), render_bar(swap_pct, bar_w, stylist) if swap_tot > 0 else ""))
 
     disk_list = data.get("Disk", [])
     root_disk = next((d for d in disk_list if d.get("mountpoint") == "/"), disk_list[0]) if isinstance(disk_list, list) and disk_list else None
+    d_tot = d_used = 0
+    d_pct = 0.0
+    d_txt = ""
     if root_disk:
         b = root_disk.get("bytes", {})
         d_tot = b.get("total", 0) or 0
@@ -535,41 +554,31 @@ def build_console_panel(data: dict, panel_w: int, stylist: Stylist, show_ip: boo
         d_used = max(0, d_tot - d_free)
         d_pct = (d_used / d_tot * 100.0) if d_tot > 0 else 0.0
         fs_type = root_disk.get("filesystem", "")
-        d_txt = f"{format_bytes(d_used)} / {format_bytes(d_tot)}" + (f" ({fs_type})" if fs_type and panel_w >= 56 else "")
-        lines.append(format_row(ic["disk"], "Storage", stylist.paint(d_txt, val_col), render_bar(d_pct, bar_w, stylist)))
+        d_txt = f"{format_bytes(d_used)} / {format_bytes(d_tot)}" + (f" · {fs_type}" if fs_type and panel_w >= 58 else "")
 
     bat_list = data.get("Battery", [])
+    bat_cap = None
+    bat_st = ""
     if isinstance(bat_list, list) and bat_list:
         b0 = bat_list[0]
-        cap = float(b0.get("capacity") or 0.0)
-        st = ", ".join(b0.get("status", [])) or "Present"
-        lines.append(format_row(ic["battery"], "Power", stylist.paint(st, sec_val_col), render_bar(cap, bar_w, stylist, invert=True)))
-    lines.append("")
+        bat_cap = float(b0.get("capacity") or 0.0)
+        bat_st = ", ".join(b0.get("status", [])) or "Present"
 
-    # ── 03 · NETWORK ─────────────────────────────────────────────
-    lines.append(section_header("03", ic["network"], "NETWORK"))
     lip_list = data.get("LocalIp", [])
+    ifname = ""
+    ipv4 = ""
+    conn_desc = ""
+    net_state = "OFFLINE"
     if isinstance(lip_list, list) and lip_list:
         iface = next((x for x in lip_list if x.get("defaultRoute")), lip_list[0])
         ifname = iface.get("name", "eth0")
         ipv4 = iface.get("ipv4", "")
         conn_desc, net_state = probe_network_details(ifname)
-        state_col = PALETTE["green"] if net_state == "ONLINE" else PALETTE["yellow"]
-        ip_disp = ipv4 if (show_ip and ipv4) else "IP REDACTED (--show-ip)"
-        lines.append(format_row(ic["iface"], "Interface", stylist.paint(ifname, accent_sec, bold=True), stylist.paint(net_state, state_col, bold=True)))
-        lines.append(format_row(ic["wifi"], "Link", stylist.paint(conn_desc, val_col)))
-        lines.append(format_row(ic["security"], "Local IP", stylist.paint(ip_disp, sec_val_col if not show_ip else accent_sec)))
-    else:
-        lines.append(format_row(ic["iface"], "Interface", stylist.paint("No active default route", sec_val_col), stylist.paint("OFFLINE", PALETTE["yellow"], bold=True)))
-    lines.append("")
 
-    # ── 04 · ENVIRONMENT ─────────────────────────────────────────
-    lines.append(section_header("04", ic["env"], "ENVIRONMENT"))
     term_res = data.get("Terminal", {})
     term_name = term_res.get("prettyName") or term_res.get("processName") or ""
     if term_name in ("kalifastfetch", "sh", "dash", ""):
         term_name = os.environ.get("TERM_PROGRAM") or os.environ.get("TERM", "tty")
-
     disp_list = data.get("Display", [])
     disp_str = ""
     if isinstance(disp_list, list) and disp_list:
@@ -583,32 +592,156 @@ def build_console_panel(data: dict, panel_w: int, stylist: Stylist, show_ip: boo
     gtk_theme = clean_theme_name(data.get("Theme", {}).get("theme2") or data.get("Theme", {}).get("theme1", ""))
     icon_theme = clean_theme_name(data.get("Icons", {}).get("icons2") or data.get("Icons", {}).get("icons1", ""))
     theme_disp = " · ".join(x for x in [gtk_theme, icon_theme] if x) or "Default"
-
     pkgs_all = data.get("Packages", {}).get("all")
     pkg_str = f"{pkgs_all} installed" if pkgs_all is not None else "Unknown"
 
-    lines.append(format_row(ic["term"], "Terminal", stylist.paint(term_disp, val_col)))
-    lines.append(format_row(ic["theme"], "Theme", stylist.paint(theme_disp, sec_val_col)))
-    lines.append(format_row(ic["packages"], "Packages", stylist.paint(pkg_str, val_col)))
-    lines.append(format_row(ic["env"], "Toolchain", stylist.paint(probe_dev_tools(), accent_sec)))
+    # Compute unified label column width dynamically across ALL labels in every section
+    all_labels = [
+        "OS", "Kernel", "Uptime", "DE / WM", "Shell",
+        "CPU", "GPU", "CPU Load", "Memory", "Swap", "Storage", "Power",
+        "Interface", "IP Address", "Wi-Fi",
+        "Terminal", "Theme", "Packages", "Toolchain",
+    ]
+    label_w = max(len(lbl) for lbl in all_labels) + 1  # min 1 space before separator
+    icon_col_w = 0 if stylist.ascii_mode else 3       # 1 glyph + 2 spaces
+    val_col_start = 2 + icon_col_w + label_w + 3      # "  " + icon + label + " │ "
+    avail_val_w = max(20, panel_w - val_col_start)
+    bar_w = 14 if avail_val_w >= 44 else (10 if avail_val_w >= 28 else 8)
+
+    if root_disk and avail_val_w < 44:
+        d_txt = f"{format_bytes(d_used)} / {format_bytes(d_tot)}"
+    if avail_val_w < 42 and gtk_theme:
+        theme_disp = gtk_theme
+
+    def format_row(glyph: str, label: str, val_styled: str, glyph_rgb=None, sep_rgb=None, badge_styled: str = "") -> str:
+        g_rgb = glyph_rgb or PALETTE["cyan"]
+        s_rgb = sep_rgb or PALETTE["violet"]
+        if stylist.ascii_mode:
+            prefix = f"  {stylist.paint(f'{label:<{label_w}}', lbl_col)} {stylist.paint(vsep_ch, s_rgb)} "
+        else:
+            prefix = (
+                "  "
+                + stylist.paint(glyph, g_rgb, bold=True)
+                + "  "
+                + stylist.paint(f"{label:<{label_w}}", lbl_col)
+                + " "
+                + stylist.paint(vsep_ch, s_rgb)
+                + " "
+            )
+        if badge_styled:
+            b_vis = vis_len(badge_styled)
+            v_vis = vis_len(val_styled)
+            if v_vis + 2 + b_vis <= avail_val_w:
+                gap = avail_val_w - v_vis - b_vis
+                return f"{prefix}{val_styled}{' ' * gap}{badge_styled}"
+            max_v = max(8, avail_val_w - b_vis - 2)
+            v_plain = ANSI_RE.sub("", val_styled)
+            trunc = stylist.paint(truncate_plain(v_plain, max_v, not stylist.ascii_mode), val_col)
+            gap = max(1, avail_val_w - vis_len(trunc) - b_vis)
+            return f"{prefix}{trunc}{' ' * gap}{badge_styled}"
+
+        if vis_len(val_styled) > avail_val_w:
+            v_plain = ANSI_RE.sub("", val_styled)
+            return f"{prefix}{stylist.paint(truncate_plain(v_plain, avail_val_w, not stylist.ascii_mode), val_col)}"
+        return f"{prefix}{val_styled}"
+
+    def section_header(num: str, glyph: str, title: str) -> str:
+        if stylist.ascii_mode:
+            head_left = stylist.paint(f"[{num}] {title}", PALETTE["kali_blue"], bold=True)
+            rule = stylist.paint(hz * max(3, panel_w - vis_len(head_left) - 1), rule_col)
+            return f"{head_left} {rule}"
+        num_part = stylist.paint(f"[{num}]", PALETTE["crimson"], bold=True)
+        g_part = stylist.paint(glyph, PALETTE["magenta"], bold=True)
+        t_part = stylist.gradient_text(title, GRADIENT_STOPS, bold=True)
+        head_left = f"{num_part} {g_part} {t_part}"
+        rem = max(3, panel_w - vis_len(head_left) - 1)
+        # Subtle spectrum fade on header rule
+        rule = stylist.gradient_text(hz * rem, [PALETTE["violet"], PALETTE["kali_blue"], PALETTE["rule"]])
+        return f"{head_left} {rule}"
+
+    # ── Masthead ─────────────────────────────────────────────────
+    priv_badge = (
+        stylist.paint("● ROOT", PALETTE["red"], bold=True)
+        if uid == 0
+        else stylist.paint("● AUTHENTICATED", PALETTE["green"], bold=True)
+    )
+    sess_badge = stylist.paint(detect_session_label(), lbl_col)
+    identity_left = (
+        stylist.paint(ic["user"] + " ", PALETTE["crimson"], bold=True)
+        + stylist.paint(user, PALETTE["cyan"], bold=True)
+        + stylist.paint("@", lbl_col)
+        + stylist.paint(host_name, PALETTE["violet"], bold=True)
+        + (f"  {stylist.paint(vsep_ch, rule_col)}  {sess_badge}" if panel_w >= 62 else "")
+    )
+    r_pad = max(1, panel_w - vis_len(identity_left) - vis_len(priv_badge))
+    masthead = f"{identity_left}{' ' * r_pad}{priv_badge}" if panel_w >= 48 else identity_left
+    top_rule = stylist.gradient_text(heavy_hz * panel_w, GRADIENT_STOPS)
+
+    lines: list[str] = [masthead, top_rule, ""]
+
+    # ── [01] SYSTEM ──────────────────────────────────────────────
+    lines.append(section_header("01", ic["system"], "SYSTEM"))
+    lines.append(format_row(ic["system"], "OS", stylist.paint(os_disp, val_col, bold=True), PALETTE["crimson"], PALETTE["crimson"]))
+    lines.append(format_row(ic["kernel"], "Kernel", stylist.paint(kern_str, val_col), PALETTE["magenta"], PALETTE["magenta"]))
+    lines.append(format_row(ic["uptime"], "Uptime", stylist.paint(up_disp, sec_val_col), PALETTE["violet"], PALETTE["violet"]))
+    lines.append(format_row(ic["desktop"], "DE / WM", stylist.paint(de_wm, val_col), PALETTE["kali_blue"], PALETTE["kali_blue"]))
+    lines.append(format_row(ic["shell"], "Shell", stylist.paint(sh_str, PALETTE["cyan"], bold=True), PALETTE["cyan"], PALETTE["cyan"]))
     lines.append("")
 
-    # Palette & unified console footer
+    # ── [02] HARDWARE ────────────────────────────────────────────
+    lines.append(section_header("02", ic["hardware"], "HARDWARE"))
+    lines.append(format_row(ic["cpu"], "CPU", stylist.paint(cpu_name, val_col), PALETTE["crimson"], PALETTE["crimson"], stylist.paint("ACTIVE", PALETTE["green"], bold=True) if panel_w >= 58 else ""))
+    if cpu_pct is not None:
+        lines.append(format_row(ic["cpu"], "CPU Load", render_meter(cpu_pct, bar_w, stylist), PALETTE["magenta"], PALETTE["magenta"]))
+    lines.append(format_row(ic["gpu"], "GPU", stylist.paint(gpu_str, val_col), PALETTE["violet"], PALETTE["violet"], stylist.paint("ACTIVE", PALETTE["green"], bold=True) if (gpu_active and panel_w >= 58) else ""))
+    lines.append(format_row(ic["ram"], "Memory", render_meter(mem_pct, bar_w, stylist, detail=stylist.paint(mem_txt, sec_val_col)) if mem_tot > 0 else stylist.paint("N/A", lbl_col), PALETTE["kali_blue"], PALETTE["kali_blue"]))
+    lines.append(format_row(ic["ram"], "Swap", render_meter(swap_pct, bar_w, stylist, detail=stylist.paint(swap_txt, sec_val_col)) if swap_tot > 0 else stylist.paint("Disabled", lbl_col), PALETTE["kali_blue"], PALETTE["kali_blue"]))
+    if root_disk:
+        lines.append(format_row(ic["disk"], "Storage", render_meter(d_pct, bar_w, stylist, detail=stylist.paint(d_txt, sec_val_col)), PALETTE["cyan"], PALETTE["cyan"]))
+    if bat_cap is not None:
+        lines.append(format_row(ic["battery"], "Power", render_meter(bat_cap, bar_w, stylist, invert=True, detail=stylist.paint(bat_st, sec_val_col)), PALETTE["green"], PALETTE["cyan"]))
+    lines.append("")
+
+    # ── [03] NETWORK ─────────────────────────────────────────────
+    lines.append(section_header("03", ic["network"], "NETWORK"))
+    if ifname:
+        state_col = PALETTE["green"] if net_state == "ONLINE" else PALETTE["yellow"]
+        iface_val = f"{stylist.paint(ifname, PALETTE['cyan'], bold=True)} {stylist.paint('·', rule_col)} {stylist.paint(net_state, state_col, bold=True)}"
+        ip_disp = stylist.paint(ipv4, PALETTE["cyan"], bold=True) if (show_ip and ipv4) else stylist.paint("IP REDACTED (--show-ip)", lbl_col)
+        link_col = PALETTE["green"] if "CONNECTED" in conn_desc else PALETTE["yellow"]
+        lines.append(format_row(ic["iface"], "Interface", iface_val, PALETTE["crimson"], PALETTE["crimson"]))
+        lines.append(format_row(ic["ip"], "IP Address", ip_disp, PALETTE["violet"], PALETTE["violet"]))
+        lines.append(format_row(ic["wifi"], "Wi-Fi", stylist.paint(conn_desc, link_col, bold=True), PALETTE["cyan"], PALETTE["cyan"]))
+    else:
+        lines.append(format_row(ic["iface"], "Interface", stylist.paint("No active default route", sec_val_col), PALETTE["crimson"], PALETTE["crimson"], stylist.paint("OFFLINE", PALETTE["yellow"], bold=True)))
+    lines.append("")
+
+    # ── [04] ENVIRONMENT ─────────────────────────────────────────
+    lines.append(section_header("04", ic["env"], "ENVIRONMENT"))
+    lines.append(format_row(ic["term"], "Terminal", stylist.paint(term_disp, val_col), PALETTE["crimson"], PALETTE["crimson"]))
+    lines.append(format_row(ic["theme"], "Theme", stylist.paint(theme_disp, sec_val_col), PALETTE["magenta"], PALETTE["magenta"]))
+    lines.append(format_row(ic["packages"], "Packages", stylist.paint(pkg_str, val_col), PALETTE["violet"], PALETTE["violet"]))
+    lines.append(format_row(ic["env"], "Toolchain", stylist.paint(probe_dev_tools(4 if avail_val_w < 42 else 6), PALETTE["cyan"]), PALETTE["cyan"], PALETTE["cyan"]))
+    lines.append("")
+
+    # ── Spectrum Footer ──────────────────────────────────────────
     swatches = [
+        PALETTE["crimson"],
+        PALETTE["magenta"],
+        PALETTE["violet"],
         PALETTE["kali_blue"],
         PALETTE["cyan"],
-        PALETTE["white"],
-        PALETTE["muted"],
         PALETTE["green"],
         PALETTE["yellow"],
-        PALETTE["red"],
+        PALETTE["white"],
     ]
     dots = "  ".join(stylist.paint(ic["dot"], c, bold=True) for c in swatches)
-    tag = stylist.paint("KALI // CONSOLE", lbl_col)
-    left_foot = f"{stylist.paint(heavy_hz * 2, accent_head)} {dots} "
-    right_foot = f" {tag} {stylist.paint(heavy_hz * 2, accent_head)}"
+    tag = stylist.gradient_text("KALI // WORKSTATION", [PALETTE["violet"], PALETTE["kali_blue"], PALETTE["cyan"]], bold=True)
+    left_foot = f"{stylist.paint(heavy_hz * 2, PALETTE['crimson'])} {dots} "
+    right_foot = f" {tag} {stylist.paint(heavy_hz * 2, PALETTE['cyan'])}"
     mid_len = max(2, panel_w - vis_len(left_foot) - vis_len(right_foot))
-    lines.append(f"{left_foot}{stylist.paint(heavy_hz * mid_len, rule_col)}{right_foot}")
+    mid_rule = stylist.gradient_text(heavy_hz * mid_len, [PALETTE["magenta"], PALETTE["violet"], PALETTE["kali_blue"]])
+    lines.append(f"{left_foot}{mid_rule}{right_foot}")
     return lines
 
 
@@ -643,23 +776,21 @@ def main() -> int:
 
     dragon_w = max((len(l) for l in dragon_raw), default=0)
     if dragon_raw and dragon_w > 0:
-        # Pad short dragon lines with Braille Blank (U+2800) so glyph advance widths match
         dragon_raw = [ln.ljust(dragon_w, "\u2800") for ln in dragon_raw]
 
     if dragon_raw and layout in ("full", "compact"):
         gap = 3 if cols >= (dragon_w + 68) else 2
-        avail_panel = cols - dragon_w - gap - 2  # 1 leading space + 1 safety margin <= cols
+        avail_panel = cols - dragon_w - gap - 2
         if avail_panel < 46:
             layout = "top"
         else:
-            panel_w = min(68, avail_panel)
+            panel_w = min(72, avail_panel)
             dash_lines = build_console_panel(data, panel_w, stylist, show_ip)
             dragon_colored = colorize_dragon(dragon_raw, logo_scheme, stylist)
             d_top_pad = max(0, (len(dash_lines) - len(dragon_colored)) // 2)
             p_top_pad = max(0, (len(dragon_colored) - len(dash_lines)) // 2)
             total_h = max(len(dragon_colored) + d_top_pad, len(dash_lines) + p_top_pad)
             blank_d = "\u2800" * dragon_w
-            spine = stylist.paint("│" if not stylist.ascii_mode else "|", PALETTE["rule"])
             left_gap = " " * max(1, gap // 2)
             right_gap = " " * max(1, gap - len(left_gap))
             for row_idx in range(total_h):
@@ -668,6 +799,8 @@ def main() -> int:
                 left_s = dragon_colored[d_idx] if 0 <= d_idx < len(dragon_colored) else blank_d
                 right_s = dash_lines[p_idx] if 0 <= p_idx < len(dash_lines) else ""
                 if 0 <= p_idx < len(dash_lines):
+                    spine_rgb = sample_spectrum(p_idx / max(1, len(dash_lines) - 1))
+                    spine = stylist.paint("│" if not stylist.ascii_mode else "|", spine_rgb)
                     if right_s:
                         sys.stdout.write(f" {left_s}{left_gap}{spine}{right_gap}{right_s}\n")
                     else:
