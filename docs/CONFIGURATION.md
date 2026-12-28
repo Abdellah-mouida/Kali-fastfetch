@@ -51,13 +51,11 @@ When `KFF_ICONS="auto"`:
 
 | Role | Hex | Usage |
 |---|---|---|
-| Deep Black / AMOLED | `#000000` / `#080B12` | Terminal background & fade origin |
-| Kali Electric Blue | `#367BF5` | Section dividers, box borders, gradients |
-| Bright Cyan | `#00D7FF` | Category icons, username, primary highlights |
-| Light Blue | `#8FCBFF` | Section titles, field labels |
-| Violet | `#A78BFA` | Section numbers `[01]..[06]`, hostname, GPU accent |
-| Semantic Status | `#32D583` / `#FFB547` / `#FF5A70` | Usage bars (CPU, RAM, Swap, Disk, Battery) |
-| Primary / Muted Text | `#E6F1FF` / `#8195AE` | Values, brackets, muted metadata |
+| Kali Blue | `#367BF5` | Primary section headings (`SYSTEM`, `HARDWARE`, `NETWORK`, `ENVIRONMENT`), masthead rule |
+| Bright Cyan | `#00D7FF` | Section numbers `[01]..[04]`, username, interface & toolchain highlights |
+| White / Light Gray | `#E6F1FF` / `#BACADE` | Primary readable values & secondary hardware/theme details |
+| Muted Gray | `#8195AE` / `#445872` | Field labels, separators, horizontal rules, structural spine |
+| Semantic Status | `#32D583` / `#FFB547` / `#FF5A70` | Healthy (`ONLINE`/`ACTIVE`), warnings, critical usage bars |
 
 ---
 

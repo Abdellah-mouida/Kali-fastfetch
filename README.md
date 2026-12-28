@@ -16,14 +16,12 @@ A polished, animated **Kali Linux Fastfetch** customization suite combining the 
 
 ## Features
 
-- **Exact High-Detail Braille Kali Dragon**: Preserves the full 88×33 UTF-8 Braille dragon (`assets/kali-dragon.txt`) with an auto-selected 53×20 Braille compact variant (`assets/kali-dragon-compact.txt`) for smaller terminal windows.
-- **Ultimate Hacker Mode Dashboard (`scripts/dashboard.py`)**: Replaces plain key/value rows with six numbered, Unicode-framed cybersecurity sections:
-  - `[01] 󰀄 IDENTITY // ACCESS` — user/host, session privilege badge, platform, kernel, shell/terminal, session type
-  - `[02] 󰣇 SYSTEM // ENVIRONMENT` — device model, uptime & packages, DE/WM, display resolution/Hz, GTK & icon themes
-  - `[03] 󰻠 HARDWARE // PROCESSING` — CPU + real per-core mean utilization bar (`ACTIVE`), GPU (`DETECTED`)
-  - `[04] 󰍛 MEMORY // RESOURCE MONITOR` — RAM and Swap progress bars with threshold coloring (`#32D583` / `#FFB547` / `#FF5A70`)
-  - `[05] 󰋊 STORAGE // FILESYSTEM` — Root filesystem bar and Battery/AC status bar (when battery present)
-  - `[06] 󰖟 NETWORK // INTERFACES` — Active interface status (`ONLINE` / `OFFLINE`) with **local IP hidden by default** (`IP REDACTED`, opt-in via `--show-ip`)
+- **Exact High-Detail Braille Kali Dragon**: Preserves the full 88×33 UTF-8 Braille dragon (`assets/kali-dragon.txt`) with an auto-selected 53×20 Braille compact variant (`assets/kali-dragon-compact.txt`) for smaller terminal windows, vertically anchored to a structural spine that connects logo and telemetry into one unified console.
+- **Unified Kali Cybersecurity Console (`scripts/dashboard.py`)**: Organizes live Fastfetch telemetry and real sysfs/procfs network probes into four breathable, clearly spaced sections:
+  - `[01] 󰣇 SYSTEM` — OS/architecture, kernel, uptime + host model, DE/WM + protocol, shell
+  - `[02] 󰻠 HARDWARE` — CPU + real per-core utilization bar, GPU (`ACTIVE`), Memory, Swap, Root Storage, and Battery/AC bars
+  - `[03] 󰖟 NETWORK` — Active interface (`ONLINE` / `OFFLINE`), real Wi-Fi signal/wired link speed, and privacy-safe IP display (`IP REDACTED (--show-ip)` by default)
+  - `[04] 󰆍 ENVIRONMENT` — Terminal + display resolution/Hz, GTK & icon theme, installed packages, and detected toolchain (`python`, `go`, `rust`, `node`, `gcc`, `git`, `docker`, `nmap`, `msf`)
 - **Adaptive Nerd Font Icon System (`scripts/icons.sh`)**: Automatically detects Nerd Fonts via `fc-list` and falls back cleanly to 1-cell geometric Unicode (`◈ ▣ ◆ ◎ ▸ ▤ ◇ ▥ ◫ ⇄ ⏻`) or pure ASCII (`[U] [H] [O]`) without breaking box alignment.
 - **Multi-Stage Startup Animation**: Sweeping truecolor `K A L I` wordmark reveal, dynamic `[BOOT]` / `[OK]` checks, progressive dragon matrix reveal, and vertical cyber scan beam with clean `Ctrl+C` cleanup.
 - **Responsive Layout Engine**: Adapts cleanly across 1600×900 displays, 80-column terminals, and narrow panes (`full`, `compact`, `top`, `minimal`).
@@ -38,7 +36,7 @@ A polished, animated **Kali Linux Fastfetch** customization suite combining the 
 | **Static (Default)** | `kalifastfetch` or `kalifastfetch --static` | Instant gradient Kali dragon + Hacker Mode dashboard. Recommended for `.zshrc` / `.bashrc`. |
 | **Animated** | `kalifastfetch --animate` | Plays wordmark sweep, `[BOOT]`/`[OK]` diagnostics, dragon reveal, and scanline beam before transitioning into the dashboard. |
 | **Logo Only** | `kalifastfetch --logo` | Renders the gradient Kali dragon and spaced `K A L I` wordmark. |
-| **Dashboard Only** | `kalifastfetch --info` | Renders the six-section Hacker Mode dashboard without the dragon logo. |
+| **Dashboard Only** | `kalifastfetch --info` | Renders the four-section cybersecurity console without the dragon logo. |
 | **Raw Fastfetch** | `kalifastfetch --raw-fastfetch` | Uses `fastfetch --config` directly without the modular Python dashboard renderer. |
 
 > **Note:** Non-interactive pipes, `TERM=dumb`, and `NO_COLOR=1` automatically fall back to clean static output (`TERM=dumb` switches automatically to pure ASCII borders and `[U]`/`[C]`/`[M]` tags).
@@ -50,37 +48,36 @@ A polished, animated **Kali Linux Fastfetch** customization suite combining the 
 Hacker Mode dashboard (`kalifastfetch --info`, values collected dynamically by Fastfetch):
 
 ```text
-┌─ [01] 󰀄 IDENTITY // ACCESS ────────────────────────────────────────────┐
-│ 󰀄 USER       <user>@<host>                               AUTHENTICATED │
-│ 󰣇 PLATFORM   Kali GNU/Linux Rolling (x86_64)                           │
-│ 󰒋 KERNEL     Linux 7.2.15+kali-amd64                                   │
-│ 󰆍 SHELL      zsh 5.9.2 (gnome-terminal)                                │
-│ 󰒃 SESSION    LOCAL / INTERACTIVE · Wayland                             │
-└────────────────────────────────────────────────────────────────────────┘
-┌─ [02] 󰣇 SYSTEM // ENVIRONMENT ─────────────────────────────────────────┐
-│ 󰌢 HOST       <device model>                                            │
-│ 󰥔 UPTIME     19h 42m · 3395 pkgs                                       │
-│ 󰇄 DESKTOP    GNOME 50.5 / Mutter                                       │
-│ 󰇄 DISPLAY    1600x900 @ 60Hz                                           │
-│ 󰏘 THEME      adw-gtk3-blue-dark · Flat-Remix-Blue-Dark                 │
-└────────────────────────────────────────────────────────────────────────┘
-┌─ [03] 󰻠 HARDWARE // PROCESSING ────────────────────────────────────────┐
-│ 󰻠 CPU        <processor>                                        ACTIVE │
-│ 󰻠 UTIL       Core Mean                               [████░░░░░░]  42% │
-│ 󰢮 GPU        <graphics adapter>                               DETECTED │
-└────────────────────────────────────────────────────────────────────────┘
-┌─ [04] 󰍛 MEMORY // RESOURCE MONITOR ────────────────────────────────────┐
-│ 󰍛 RAM        <used> / <total>                        [████████░░]  81% │
-│ 󰍛 SWAP       <used> / <total>                        [████░░░░░░]  44% │
-└────────────────────────────────────────────────────────────────────────┘
-┌─ [05] 󰋊 STORAGE // FILESYSTEM ─────────────────────────────────────────┐
-│ 󰋊 ROOT /     <used>/<total> (ext4)                   [████░░░░░░]  36% │
-│ 󰁹 POWER      AC Connected                            [██████████] 100% │
-└────────────────────────────────────────────────────────────────────────┘
-┌─ [06] 󰖟 NETWORK // INTERFACES ─────────────────────────────────────────┐
-│ 󰖟 IFACE      wlan0 · IP REDACTED                                ONLINE │
-└────────────────────────────────────────────────────────────────────────┘
-  ●  ●  ●  ●  ●  ●  ●  ●   AMOLED // KALI
+󰀄 <user>@<host>  │  LOCAL / INTERACTIVE                      AUTHENTICATED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[01] 󰣇 SYSTEM ──────────────────────────────────────────────────────────────
+  󰣇  OS         Kali GNU/Linux Rolling (x86_64)
+  󰒋  Kernel     Linux 7.2.15+kali-amd64
+  󰥔  Uptime     2d 0h 31m                                   <device model>
+  󰇄  DE / WM    GNOME 50.5 / Mutter (Wayland)
+  󰆍  Shell      zsh
+
+[02] 󰻠 HARDWARE ────────────────────────────────────────────────────────────
+  󰻠  CPU        <processor>                                 [█████░░░░░]  50%
+  󰢮  GPU        <graphics adapter>                                    ACTIVE
+  󰍛  Memory     <used> / <total>                            [████████░░]  80%
+  󰍛  Swap       <used> / <total>                            [████░░░░░░]  40%
+  󰋊  Storage    <used> / <total> (ext4)                     [█████░░░░░]  55%
+  󰁹  Power      AC Connected                                [██████████] 100%
+
+[03] 󰖟 NETWORK ─────────────────────────────────────────────────────────────
+  󰖟  Interface  wlan0                                                   ONLINE
+  󰤨  Link       Wi-Fi · Signal 87% (-49 dBm)
+  󰒃  Local IP   IP REDACTED (--show-ip)
+
+[04] 󰆍 ENVIRONMENT ─────────────────────────────────────────────────────────
+  󰆍  Terminal   xterm-256color · 1600x900 @ 60Hz
+  󰏘  Theme      adw-gtk3-blue-dark · Flat-Remix-Blue-Dark
+  󰏖  Packages   3410 installed
+  󰆍  Toolchain  python 3.14 · go · rust · node · gcc · git
+
+━━ ●  ●  ●  ●  ●  ●  ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ KALI // CONSOLE ━━
 ```
 
 ---
@@ -200,7 +197,7 @@ Kali-fastfetch/
 ## Troubleshooting
 
 - **Missing icons / boxes (`□`) in terminal**: Ensure a Nerd Font (such as `CaskaydiaCove Nerd Font`, `FiraCode Nerd Font`, or `JetBrainsMono Nerd Font`) is selected in your terminal profile, or switch to clean geometric symbols with `kalifastfetch --icons unicode` (or `KFF_ICONS="unicode"` in `~/.config/kalifastfetch/config.conf`).
-- **Need to show local IP in `[06] NETWORK`**: Pass `--show-ip` or set `KFF_SHOW_IP=true` in `config.conf` (hidden by default for privacy).
+- **Need to show local IP in `[03] NETWORK`**: Pass `--show-ip` or set `KFF_SHOW_IP=true` in `config.conf` (hidden by default for privacy).
 - **`kalifastfetch: command not found`**: Add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`, or run `./install.sh --add-path`.
 
 ---
