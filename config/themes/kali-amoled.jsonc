@@ -15,13 +15,13 @@
   "display": {
     "separator": " › ",
     "color": {
-      "keys": "#367BF5",
-      "title": "#E6F1FF",
-      "output": "#8FCBFF",
-      "separator": "#8195AE"
+      "keys": "#8195AE",
+      "title": "#367BF5",
+      "output": "#E6F1FF",
+      "separator": "#445872"
     },
     "key": {
-      "width": 14
+      "width": 13
     },
     "bar": {
       "char": {
@@ -54,67 +54,72 @@
     },
     {
       "type": "custom",
-      "format": "{#38;2;129;149;174}┌─ [01] {#38;2;0;215;255}󰀄 {#38;2;230;241;255}IDENTITY // ACCESS {#38;2;129;149;174}───────────────"
+      "format": "{#38;2;68;88;114}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     },
-    { "type": "os", "key": "󰣇 PLATFORM" },
-    { "type": "host", "key": "󰌢 HOST" },
-    { "type": "kernel", "key": "󰒋 KERNEL" },
-    { "type": "shell", "key": "󰆍 SHELL" },
-    { "type": "uptime", "key": "󰥔 UPTIME" },
-    { "type": "packages", "key": "󰏖 PACKAGES" },
+    "break",
     {
       "type": "custom",
-      "format": "{#38;2;129;149;174}├─ [02] {#38;2;0;215;255}󰇄 {#38;2;230;241;255}SYSTEM // ENVIRONMENT {#38;2;129;149;174}────────────"
+      "format": "{#38;2;0;215;255}[01] {#38;2;54;123;245}󰣇 SYSTEM {#38;2;68;88;114}──────────────────────────────────────────"
     },
-    { "type": "display", "key": "󰇄 DISPLAY" },
-    { "type": "de", "key": "󰇄 DE" },
-    { "type": "wm", "key": "󰒃 WM" },
-    { "type": "theme", "key": "󰏘 THEME" },
-    { "type": "icons", "key": "󰏘 ICONS" },
-    { "type": "terminal", "key": "󰆍 TERMINAL" },
+    { "type": "os", "key": "  󰣇 OS" },
+    { "type": "kernel", "key": "  󰒋 Kernel" },
+    { "type": "uptime", "key": "  󰥔 Uptime" },
+    { "type": "host", "key": "  󰌢 Host" },
+    { "type": "de", "key": "  󰇄 DE" },
+    { "type": "wm", "key": "  󰒃 WM" },
+    { "type": "shell", "key": "  󰆍 Shell" },
+    "break",
     {
       "type": "custom",
-      "format": "{#38;2;129;149;174}├─ [03] {#38;2;0;215;255}󰻠 {#38;2;230;241;255}HARDWARE // TELEMETRY {#38;2;129;149;174}────────────"
+      "format": "{#38;2;0;215;255}[02] {#38;2;54;123;245}󰻠 HARDWARE {#38;2;68;88;114}────────────────────────────────────────"
     },
-    { "type": "cpu", "key": "󰻠 CPU" },
-    { "type": "gpu", "key": "󰢮 GPU" },
+    { "type": "cpu", "key": "  󰻠 CPU" },
+    { "type": "gpu", "key": "  󰢮 GPU" },
     {
       "type": "memory",
-      "key": "󰍛 RAM",
+      "key": "  󰍛 Memory",
       "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "swap",
-      "key": "󰍛 SWAP",
+      "key": "  󰍛 Swap",
       "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "disk",
-      "key": "󰋊 DISK",
+      "key": "  󰋊 Storage",
       "folders": "/",
       "percent": { "type": 3, "green": 65, "yellow": 85 }
     },
     {
       "type": "battery",
-      "key": "󰁹 POWER",
+      "key": "  󰁹 Power",
       "percent": { "type": 3, "green": 50, "yellow": 25 }
     },
+    "break",
     {
       "type": "custom",
-      "format": "{#38;2;129;149;174}├─ [04] {#38;2;0;215;255}󰖟 {#38;2;230;241;255}NETWORK // INTERFACES {#38;2;129;149;174}────────────"
+      "format": "{#38;2;0;215;255}[03] {#38;2;54;123;245}󰖟 NETWORK {#38;2;68;88;114}─────────────────────────────────────────"
     },
     {
       "type": "localip",
-      "key": "󰖟 IFACE",
+      "key": "  󰖟 Interface",
       "defaultRouteOnly": true,
       "showIpv4": true,
       "showIpv6": false,
-      "format": "{ifname} · ACTIVE (IP hidden)"
+      "format": "{ifname} · ONLINE (IP redacted)"
     },
+    "break",
     {
       "type": "custom",
-      "format": "{#38;2;129;149;174}└─────────────────────────────────────────────"
+      "format": "{#38;2;0;215;255}[04] {#38;2;54;123;245}󰆍 ENVIRONMENT {#38;2;68;88;114}─────────────────────────────────────"
     },
+    { "type": "terminal", "key": "  󰆍 Terminal" },
+    { "type": "display", "key": "  󰇄 Display" },
+    { "type": "theme", "key": "  󰏘 Theme" },
+    { "type": "icons", "key": "  󰏘 Icons" },
+    { "type": "packages", "key": "  󰏖 Packages" },
+    "break",
     {
       "type": "colors",
       "symbol": "diamond"
