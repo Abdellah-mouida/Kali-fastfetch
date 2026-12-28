@@ -43,9 +43,9 @@ NO_COLOR=1 "$CLI" --static > "$TMP_BASE/nocolor.static"
 assert_ok "NO_COLOR=1 --static emits zero SGR color codes" python3 -c "import re,sys; d=open(sys.argv[1],'r',encoding='utf-8',errors='replace').read(); assert not re.search(r'\x1b\[[0-9;]*m', d)" "$TMP_BASE/nocolor.static"
 
 TERM=dumb "$CLI" --animate > "$TMP_BASE/dumb.out"
-assert_ok "TERM=dumb falls back to static ASCII console" sh -c 'grep -q "\[01\] SYSTEM" "$1" && grep -q "\[04\] ENVIRONMENT" "$1" && grep -q "KALI // CONSOLE" "$1"' _ "$TMP_BASE/dumb.out"
+assert_ok "TERM=dumb falls back to static ASCII console" sh -c 'grep -q "\[01\] SYSTEM" "$1" && grep -q "\[04\] ENVIRONMENT" "$1" && grep -q "KALI // WORKSTATION" "$1"' _ "$TMP_BASE/dumb.out"
 
-# 3. Unified 4-section Cybersecurity Console, vertical spacing, and privacy default
+# 3. Unified 4-section Cybersecurity Console, vertical spacing, global separator column, and privacy default
 "$CLI" --info --no-color > "$TMP_BASE/info.out"
 assert_ok "Console contains all 4 numbered sections with breathing gaps" python3 - "$TMP_BASE/info.out" <<'EOF'
 import sys
@@ -55,7 +55,7 @@ for marker in (
     "[02]", "HARDWARE",
     "[03]", "NETWORK",
     "[04]", "ENVIRONMENT",
-    "KALI // CONSOLE",
+    "KALI // WORKSTATION",
 ):
     assert marker in txt, f"Missing console marker: {marker}"
 lines = txt.splitlines()
@@ -66,23 +66,53 @@ EOF
 
 assert_ok "Privacy default redacts local IP address" grep -q "IP REDACTED" "$TMP_BASE/info.out"
 
-# 4. Icon modes & fallbacks (nerd, unicode, ascii) + header/rule alignment + 80-col width safety
+# 4. Icon modes & fallbacks (nerd, unicode, ascii) + global separator column + aligned meter bars + 80-col safety
 for mode in nerd unicode ascii; do
   TERM=xterm-256color COLUMNS=80 LINES=40 "$CLI" --info --icons "$mode" --no-color > "$TMP_BASE/box-$mode.out"
-  assert_ok "Icon mode '$mode' aligns section rules/footer and stays <= 80 cols" python3 - "$TMP_BASE/box-$mode.out" <<'EOF'
+  assert_ok "Icon mode '$mode' aligns section rules, global separator column, and meter bars <= 80 cols" python3 - "$TMP_BASE/box-$mode.out" "$mode" <<'EOF'
 import sys
 lines = [ln.rstrip("\n") for ln in open(sys.argv[1], "r", encoding="utf-8") if ln.strip()]
-rule_lines = [ln for ln in lines if ("[01]" in ln or "[02]" in ln or "[03]" in ln or "[04]" in ln or "KALI // CONSOLE" in ln or "━━━" in ln or "===" in ln)]
+mode = sys.argv[2]
+sep_char = "|" if mode == "ascii" else "│"
+
+rule_lines = [ln for ln in lines if ("[01]" in ln or "[02]" in ln or "[03]" in ln or "[04]" in ln or "KALI // WORKSTATION" in ln or "━━━" in ln or "===" in ln)]
 assert len(rule_lines) >= 6, "Expected masthead rule, 4 section headers, and footer"
 widths = {len(ln) for ln in rule_lines}
 assert len(widths) == 1, f"Misaligned console widths: {widths}"
 assert max(len(ln) for ln in lines) <= 80, f"Exceeded 80 columns: {max(len(ln) for ln in lines)}"
+
+# Verify every key/value row shares the exact same separator column
+kv_lines = [ln for ln in lines if sep_char in ln and "LOCAL /" not in ln and "SSH /" not in ln]
+assert len(kv_lines) >= 12, f"Expected >= 12 key/value rows, got {len(kv_lines)}"
+sep_cols = {ln.index(sep_char) for ln in kv_lines}
+assert len(sep_cols) == 1, f"Global separator column misaligned: {sep_cols}"
+
+# Verify all resource meter bars share exact start and end columns
+lb = "[" if mode == "ascii" else "▕"
+rb = "]" if mode == "ascii" else "▏"
+bar_lines = [ln for ln in kv_lines if lb in ln and rb in ln]
+assert len(bar_lines) >= 3, "Expected >= 3 resource meter rows"
+bar_bounds = {(ln.index(lb), ln.index(rb)) for ln in bar_lines}
+assert len(bar_bounds) == 1, f"Meter bar bounds misaligned: {bar_bounds}"
 EOF
 done
 
 assert_ok "Nerd icon mode renders MDI glyphs" sh -c 'grep -q "󰣇" "$1" && grep -q "󰻠" "$1" && grep -q "󰖟" "$1"' _ "$TMP_BASE/box-nerd.out"
 assert_ok "Unicode fallback renders geometric icons" sh -c 'grep -q "◆" "$1" && grep -q "◈" "$1" && grep -q "⇄" "$1"' _ "$TMP_BASE/box-unicode.out"
 assert_ok "ASCII fallback renders ASCII headers and rules" sh -c 'grep -q "\[01\] SYSTEM" "$1" && grep -q "====" "$1"' _ "$TMP_BASE/box-ascii.out"
+
+assert_ok "Truecolor mode emits Crimson-to-Cyan ANSI gradient and resets cleanly" python3 - "$CLI" <<'EOF'
+import os, subprocess, sys
+env = os.environ.copy()
+env["TERM"] = "xterm-256color"
+env["COLORTERM"] = "truecolor"
+env.pop("NO_COLOR", None)
+out = subprocess.check_output([sys.argv[1], "--info", "--icons", "nerd"], env=env, text=True)
+assert "\x1b[38;2;225;29;72m" in out or "\x1b[1;38;2;225;29;72m" in out, "Missing Crimson accent"
+assert "\x1b[38;2;139;92;246m" in out or "\x1b[1;38;2;139;92;246m" in out, "Missing Violet accent"
+assert "\x1b[38;2;0;215;255m" in out or "\x1b[1;38;2;0;215;255m" in out, "Missing Cyan accent"
+assert out.rstrip("\n").endswith("\x1b[0m"), "Output did not end with ANSI reset"
+EOF
 
 # 5. Narrow terminal (52 cols) and 160x44 unified side-by-side layout
 assert_ok "Narrow 52-col layout stays within width" python3 - "$CLI" <<'EOF'
@@ -106,14 +136,19 @@ out = subprocess.check_output([sys.argv[1], "--static", "--no-color", "--icons",
 lines = out.splitlines()
 assert max(len(ln) for ln in lines) <= 160, f"Exceeded 160 cols: {max(len(ln) for ln in lines)}"
 spine_cols = set()
+kv_sep_cols = set()
 rule_end_cols = set()
 for ln in lines:
     idx = ln.find("│")
     if idx != -1:
         spine_cols.add(idx)
-        if any(tok in ln for tok in ("[01]", "[02]", "[03]", "[04]", "KALI // CONSOLE", "━━━")):
+        rest = ln[idx + 1:]
+        if "│" in rest and "LOCAL /" not in rest and "SSH /" not in rest:
+            kv_sep_cols.add(idx + 1 + rest.index("│"))
+        if any(tok in ln for tok in ("[01]", "[02]", "[03]", "[04]", "KALI // WORKSTATION", "━━━")):
             rule_end_cols.add(len(ln))
 assert len(spine_cols) == 1, f"Structural spine misaligned: {spine_cols}"
+assert len(kv_sep_cols) == 1, f"Side-by-side label separator column misaligned: {kv_sep_cols}"
 assert len(rule_end_cols) == 1, f"Console header/footer right edges misaligned: {rule_end_cols}"
 EOF
 
@@ -201,11 +236,13 @@ def run_pty(interrupt_after=None):
     return rc, out
 
 rc, out = run_pty(interrupt_after=None)
+import re as _re
+plain_out = _re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", out)
 assert rc == 0, f"Expected rc 0, got {rc}"
 assert "\x1b[?1049h" in out and "\x1b[?1049l" in out, "Missing alt-screen enter/exit"
 assert "\x1b[?25h" in out, "Cursor was not restored"
-assert "SYSTEM PROFILE LOADED" in out, "Missing final scan phase"
-assert "[01]" in out and "SYSTEM" in out and "ENVIRONMENT" in out, "Missing unified console after animation"
+assert "SYSTEM PROFILE LOADED" in plain_out, "Missing final scan phase"
+assert "[01]" in plain_out and "SYSTEM" in plain_out and "ENVIRONMENT" in plain_out, "Missing unified console after animation"
 
 rc_int, out_int = run_pty(interrupt_after=0.35)
 assert rc_int != 0, "Expected non-zero exit after SIGINT"
