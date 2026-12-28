@@ -43,73 +43,78 @@ NO_COLOR=1 "$CLI" --static > "$TMP_BASE/nocolor.static"
 assert_ok "NO_COLOR=1 --static emits zero SGR color codes" python3 -c "import re,sys; d=open(sys.argv[1],'r',encoding='utf-8',errors='replace').read(); assert not re.search(r'\x1b\[[0-9;]*m', d)" "$TMP_BASE/nocolor.static"
 
 TERM=dumb "$CLI" --animate > "$TMP_BASE/dumb.out"
-assert_ok "TERM=dumb falls back to static ASCII dashboard" sh -c 'grep -q "IDENTITY // ACCESS" "$1" && grep -q "\[U\] USER" "$1"' _ "$TMP_BASE/dumb.out"
+assert_ok "TERM=dumb falls back to static ASCII console" sh -c 'grep -q "\[01\] SYSTEM" "$1" && grep -q "\[04\] ENVIRONMENT" "$1" && grep -q "KALI // CONSOLE" "$1"' _ "$TMP_BASE/dumb.out"
 
-# 3. Hacker Mode Dashboard sections, dynamic values, and privacy default
+# 3. Unified 4-section Cybersecurity Console, vertical spacing, and privacy default
 "$CLI" --info --no-color > "$TMP_BASE/info.out"
-assert_ok "Dashboard contains all 6 numbered sections" python3 - "$TMP_BASE/info.out" <<'EOF'
+assert_ok "Console contains all 4 numbered sections with breathing gaps" python3 - "$TMP_BASE/info.out" <<'EOF'
 import sys
 txt = open(sys.argv[1], "r", encoding="utf-8").read()
 for marker in (
-    "[01]", "IDENTITY // ACCESS",
-    "[02]", "SYSTEM // ENVIRONMENT",
-    "[03]", "HARDWARE // PROCESSING",
-    "[04]", "MEMORY // RESOURCE MONITOR",
-    "[05]", "STORAGE // FILESYSTEM",
-    "[06]", "NETWORK // INTERFACES",
+    "[01]", "SYSTEM",
+    "[02]", "HARDWARE",
+    "[03]", "NETWORK",
+    "[04]", "ENVIRONMENT",
+    "KALI // CONSOLE",
 ):
-    assert marker in txt, f"Missing dashboard marker: {marker}"
+    assert marker in txt, f"Missing console marker: {marker}"
+lines = txt.splitlines()
+for sec in ("[01]", "[02]", "[03]", "[04]"):
+    idx = next(i for i, ln in enumerate(lines) if sec in ln)
+    assert idx > 0 and not lines[idx - 1].strip(), f"Expected blank spacing line before {sec}"
 EOF
 
 assert_ok "Privacy default redacts local IP address" grep -q "IP REDACTED" "$TMP_BASE/info.out"
 
-# 4. Icon modes & fallbacks (nerd, unicode, ascii) + exact box alignment + 80-col width safety
+# 4. Icon modes & fallbacks (nerd, unicode, ascii) + header/rule alignment + 80-col width safety
 for mode in nerd unicode ascii; do
-  COLUMNS=80 LINES=40 "$CLI" --info --icons "$mode" --no-color > "$TMP_BASE/box-$mode.out"
-  assert_ok "Icon mode '$mode' aligns every box line and stays <= 80 cols" python3 - "$TMP_BASE/box-$mode.out" <<'EOF'
+  TERM=xterm-256color COLUMNS=80 LINES=40 "$CLI" --info --icons "$mode" --no-color > "$TMP_BASE/box-$mode.out"
+  assert_ok "Icon mode '$mode' aligns section rules/footer and stays <= 80 cols" python3 - "$TMP_BASE/box-$mode.out" <<'EOF'
 import sys
 lines = [ln.rstrip("\n") for ln in open(sys.argv[1], "r", encoding="utf-8") if ln.strip()]
-box_lines = [ln for ln in lines if ln.lstrip().startswith(("┌", "│", "└", "+", "|"))]
-assert len(box_lines) >= 18, "Expected boxed dashboard rows"
-widths = {len(ln) for ln in box_lines}
-assert len(widths) == 1, f"Misaligned box widths: {widths}"
-assert max(widths) <= 80, f"Exceeded 80 columns: {max(widths)}"
+rule_lines = [ln for ln in lines if ("[01]" in ln or "[02]" in ln or "[03]" in ln or "[04]" in ln or "KALI // CONSOLE" in ln or "━━━" in ln or "===" in ln)]
+assert len(rule_lines) >= 6, "Expected masthead rule, 4 section headers, and footer"
+widths = {len(ln) for ln in rule_lines}
+assert len(widths) == 1, f"Misaligned console widths: {widths}"
+assert max(len(ln) for ln in lines) <= 80, f"Exceeded 80 columns: {max(len(ln) for ln in lines)}"
 EOF
 done
 
-assert_ok "Nerd icon mode renders MDI glyphs" sh -c 'grep -q "󰀄" "$1" && grep -q "󰻠" "$1"' _ "$TMP_BASE/box-nerd.out"
-assert_ok "Unicode fallback renders geometric icons" sh -c 'grep -q "◈" "$1" && grep -q "⇄" "$1"' _ "$TMP_BASE/box-unicode.out"
-assert_ok "ASCII fallback renders bracket icons" sh -c 'grep -q "\[U\]" "$1" && grep -q "\[N\]" "$1"' _ "$TMP_BASE/box-ascii.out"
+assert_ok "Nerd icon mode renders MDI glyphs" sh -c 'grep -q "󰣇" "$1" && grep -q "󰻠" "$1" && grep -q "󰖟" "$1"' _ "$TMP_BASE/box-nerd.out"
+assert_ok "Unicode fallback renders geometric icons" sh -c 'grep -q "◆" "$1" && grep -q "◈" "$1" && grep -q "⇄" "$1"' _ "$TMP_BASE/box-unicode.out"
+assert_ok "ASCII fallback renders ASCII headers and rules" sh -c 'grep -q "\[01\] SYSTEM" "$1" && grep -q "====" "$1"' _ "$TMP_BASE/box-ascii.out"
 
-# 5. Narrow terminal (52 cols) and raw fastfetch fallback
+# 5. Narrow terminal (52 cols) and 160x44 unified side-by-side layout
 assert_ok "Narrow 52-col layout stays within width" python3 - "$CLI" <<'EOF'
 import os, subprocess, sys
 env = os.environ.copy()
+env["TERM"] = "xterm-256color"
 env["COLUMNS"] = "52"
 env["LINES"] = "30"
 out = subprocess.check_output([sys.argv[1], "--static", "--no-color"], env=env, text=True)
-box_lines = [ln for ln in out.splitlines() if ln.lstrip().startswith(("┌", "│", "└", "+", "|"))]
-assert box_lines and max(len(ln) for ln in box_lines) <= 52
+lines = [ln for ln in out.splitlines() if ln.strip()]
+assert lines and max(len(ln) for ln in lines) <= 52, f"Exceeded 52 cols: {max(len(ln) for ln in lines)}"
 EOF
 
-assert_ok "160x44 full side-by-side aligns dashboard left and right edges" python3 - "$CLI" <<'EOF'
+assert_ok "160x44 full side-by-side aligns structural spine and fits <= 160 cols" python3 - "$CLI" <<'EOF'
 import os, subprocess, sys
 env = os.environ.copy()
+env["TERM"] = "xterm-256color"
 env["COLUMNS"] = "160"
 env["LINES"] = "44"
 out = subprocess.check_output([sys.argv[1], "--static", "--no-color", "--icons", "nerd"], env=env, text=True)
-left_cols = set()
-right_cols = set()
-for ln in out.splitlines():
-    for ch in ("┌", "│", "└"):
-        idx = ln.find(ch)
-        if idx != -1:
-            left_cols.add(idx)
-            right_cols.add(len(ln))
-            break
-assert len(left_cols) == 1, f"Left dashboard edges misaligned: {left_cols}"
-assert len(right_cols) == 1, f"Right dashboard edges misaligned: {right_cols}"
-assert max(right_cols) <= 160
+lines = out.splitlines()
+assert max(len(ln) for ln in lines) <= 160, f"Exceeded 160 cols: {max(len(ln) for ln in lines)}"
+spine_cols = set()
+rule_end_cols = set()
+for ln in lines:
+    idx = ln.find("│")
+    if idx != -1:
+        spine_cols.add(idx)
+        if any(tok in ln for tok in ("[01]", "[02]", "[03]", "[04]", "KALI // CONSOLE", "━━━")):
+            rule_end_cols.add(len(ln))
+assert len(spine_cols) == 1, f"Structural spine misaligned: {spine_cols}"
+assert len(rule_end_cols) == 1, f"Console header/footer right edges misaligned: {rule_end_cols}"
 EOF
 
 assert_ok "--compact --static runs cleanly" sh -c '"$1" --compact --static >/dev/null' _ "$CLI"
@@ -117,10 +122,10 @@ assert_ok "--theme amoled --static runs cleanly" sh -c '"$1" --theme amoled --st
 assert_ok "--raw-fastfetch --static runs cleanly" sh -c '"$1" --raw-fastfetch --static >/dev/null' _ "$CLI"
 
 # 6. Responsive layout selection across terminal dimensions
-assert_ok "Layout selects minimal for 50x18" sh -c 'COLUMNS=50 LINES=18 "$1" --check | grep -q "Auto layout     : minimal"' _ "$CLI"
-assert_ok "Layout selects top for 75x24" sh -c 'COLUMNS=75 LINES=24 "$1" --check | grep -q "Auto layout     : top"' _ "$CLI"
-assert_ok "Layout selects compact for 115x26" sh -c 'COLUMNS=115 LINES=26 "$1" --check | grep -q "Auto layout     : compact"' _ "$CLI"
-assert_ok "Layout selects full for 160x44" sh -c 'COLUMNS=160 LINES=44 "$1" --check | grep -q "Auto layout     : full"' _ "$CLI"
+assert_ok "Layout selects minimal for 50x18" sh -c 'TERM=xterm-256color COLUMNS=50 LINES=18 "$1" --check | grep -q "Auto layout     : minimal"' _ "$CLI"
+assert_ok "Layout selects top for 75x24" sh -c 'TERM=xterm-256color COLUMNS=75 LINES=24 "$1" --check | grep -q "Auto layout     : top"' _ "$CLI"
+assert_ok "Layout selects compact for 115x26" sh -c 'TERM=xterm-256color COLUMNS=115 LINES=26 "$1" --check | grep -q "Auto layout     : compact"' _ "$CLI"
+assert_ok "Layout selects full for 160x44" sh -c 'TERM=xterm-256color COLUMNS=160 LINES=44 "$1" --check | grep -q "Auto layout     : full"' _ "$CLI"
 
 # 7. Missing logo graceful fallback
 MOCK_HOME="$TMP_BASE/home"
@@ -144,8 +149,8 @@ if command -v zsh >/dev/null 2>&1; then
   assert_ok "Runs cleanly inside zsh" zsh -c 'HOME="$1" XDG_CONFIG_HOME="$1/.config" XDG_DATA_HOME="$1/.local/share" "$2" --static >/dev/null' _ "$TMP_BASE/zshhome" "$CLI"
 fi
 
-# 9. Real PTY animation & Ctrl+C (SIGINT) recovery test + live dashboard output
-assert_ok "PTY animation completes, renders dashboard, cleans up alt-screen & cursor" python3 - "$CLI" <<'EOF'
+# 9. Real PTY animation & Ctrl+C (SIGINT) recovery test + live console output
+assert_ok "PTY animation completes, renders console, cleans up alt-screen & cursor" python3 - "$CLI" <<'EOF'
 import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time
 
 cli = sys.argv[1]
@@ -200,7 +205,7 @@ assert rc == 0, f"Expected rc 0, got {rc}"
 assert "\x1b[?1049h" in out and "\x1b[?1049l" in out, "Missing alt-screen enter/exit"
 assert "\x1b[?25h" in out, "Cursor was not restored"
 assert "SYSTEM PROFILE LOADED" in out, "Missing final scan phase"
-assert "IDENTITY // ACCESS" in out and "NETWORK // INTERFACES" in out, "Missing Hacker Mode dashboard after animation"
+assert "[01]" in out and "SYSTEM" in out and "ENVIRONMENT" in out, "Missing unified console after animation"
 
 rc_int, out_int = run_pty(interrupt_after=0.35)
 assert rc_int != 0, "Expected non-zero exit after SIGINT"
