@@ -15,13 +15,14 @@
   "display": {
     "separator": " │ ",
     "color": {
-      "keys": "#8195AE",
-      "title": "#00D7FF",
-      "output": "#E6F1FF",
-      "separator": "#445872"
+      "keys": "#7A8DA6",
+      "title": "#E11D48",
+      "output": "#F0F6FF",
+      "separator": "#8B5CF6"
     },
     "key": {
-      "width": 13
+      "width": 16,
+      "paddingLeft": 2
     },
     "bar": {
       "char": {
@@ -29,10 +30,10 @@
         "total": "░"
       },
       "border": {
-        "left": "",
-        "right": ""
+        "left": "▕",
+        "right": "▏"
       },
-      "width": 10
+      "width": 12
     },
     "percent": {
       "type": 3,
@@ -48,62 +49,62 @@
       "type": "title",
       "color": {
         "user": "#00D7FF",
-        "at": "#8195AE",
-        "host": "#367BF5"
+        "at": "#7A8DA6",
+        "host": "#8B5CF6"
       }
     },
     {
       "type": "custom",
-      "format": "{#38;2;54;123;245}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+      "format": "{#38;2;225;29;72}━━━━━━━━━━{#38;2;217;70;239}━━━━━━━━━━{#38;2;139;92;246}━━━━━━━━━━{#38;2;54;123;245}━━━━━━━━━━{#38;2;0;215;255}━━━━━━━━━━"
     },
     "break",
     {
       "type": "custom",
-      "format": "{#38;2;0;215;255}[01] {#38;2;54;123;245}󰣇 SYSTEM {#38;2;68;88;114}──────────────────────────────────────────"
+      "format": "{#38;2;225;29;72}[01] {#38;2;217;70;239}󰣇 {#38;2;54;123;245}SYSTEM {#38;2;68;84;110}──────────────────────────────────────────"
     },
-    { "type": "os", "key": "  󰣇 OS" },
-    { "type": "kernel", "key": "  󰒋 Kernel" },
-    { "type": "uptime", "key": "  󰥔 Uptime" },
-    { "type": "host", "key": "  󰌢 Host" },
-    { "type": "de", "key": "  󰇄 DE" },
-    { "type": "wm", "key": "  󰒃 WM" },
-    { "type": "shell", "key": "  󰆍 Shell" },
+    { "type": "os", "key": "󰣇  OS" },
+    { "type": "kernel", "key": "󰒋  Kernel" },
+    { "type": "uptime", "key": "󰥔  Uptime" },
+    { "type": "host", "key": "󰌢  Host" },
+    { "type": "de", "key": "󰇄  DE" },
+    { "type": "wm", "key": "󰒃  WM" },
+    { "type": "shell", "key": "󰆍  Shell" },
     "break",
     {
       "type": "custom",
-      "format": "{#38;2;0;215;255}[02] {#38;2;54;123;245}󰻠 HARDWARE {#38;2;68;88;114}────────────────────────────────────────"
+      "format": "{#38;2;225;29;72}[02] {#38;2;217;70;239}󰻠 {#38;2;54;123;245}HARDWARE {#38;2;68;84;110}────────────────────────────────────────"
     },
-    { "type": "cpu", "key": "  󰻠 CPU" },
-    { "type": "gpu", "key": "  󰢮 GPU" },
+    { "type": "cpu", "key": "󰻠  CPU" },
+    { "type": "gpu", "key": "󰢮  GPU" },
     {
       "type": "memory",
-      "key": "  󰍛 Memory",
+      "key": "󰍛  Memory",
       "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "swap",
-      "key": "  󰍛 Swap",
+      "key": "󰍛  Swap",
       "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "disk",
-      "key": "  󰋊 Storage",
+      "key": "󰋊  Storage",
       "folders": "/",
       "percent": { "type": 3, "green": 65, "yellow": 85 }
     },
     {
       "type": "battery",
-      "key": "  󰁹 Power",
+      "key": "󰁹  Power",
       "percent": { "type": 3, "green": 50, "yellow": 25 }
     },
     "break",
     {
       "type": "custom",
-      "format": "{#38;2;0;215;255}[03] {#38;2;54;123;245}󰖟 NETWORK {#38;2;68;88;114}─────────────────────────────────────────"
+      "format": "{#38;2;225;29;72}[03] {#38;2;217;70;239}󰖟 {#38;2;54;123;245}NETWORK {#38;2;68;84;110}─────────────────────────────────────────"
     },
     {
       "type": "localip",
-      "key": "  󰖟 Interface",
+      "key": "󰖟  Interface",
       "defaultRouteOnly": true,
       "showIpv4": true,
       "showIpv6": false,
@@ -112,13 +113,13 @@
     "break",
     {
       "type": "custom",
-      "format": "{#38;2;0;215;255}[04] {#38;2;54;123;245}󰆍 ENVIRONMENT {#38;2;68;88;114}─────────────────────────────────────"
+      "format": "{#38;2;225;29;72}[04] {#38;2;217;70;239}󰆍 {#38;2;54;123;245}ENVIRONMENT {#38;2;68;84;110}─────────────────────────────────────"
     },
-    { "type": "terminal", "key": "  󰆍 Terminal" },
-    { "type": "display", "key": "  󰇄 Display" },
-    { "type": "theme", "key": "  󰏘 Theme" },
-    { "type": "icons", "key": "  󰏘 Icons" },
-    { "type": "packages", "key": "  󰏖 Packages" },
+    { "type": "terminal", "key": "󰆍  Terminal" },
+    { "type": "display", "key": "󰍹  Display" },
+    { "type": "theme", "key": "󰏘  Theme" },
+    { "type": "icons", "key": "󰏘  Icons" },
+    { "type": "packages", "key": "󰏖  Packages" },
     "break",
     {
       "type": "colors",

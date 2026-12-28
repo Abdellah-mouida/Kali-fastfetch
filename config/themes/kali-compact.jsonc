@@ -15,13 +15,14 @@
   "display": {
     "separator": " │ ",
     "color": {
-      "keys": "#00D7FF",
-      "title": "#8FCBFF",
-      "output": "#E6F1FF",
-      "separator": "#367BF5"
+      "keys": "#7A8DA6",
+      "title": "#E11D48",
+      "output": "#F0F6FF",
+      "separator": "#8B5CF6"
     },
     "key": {
-      "width": 12
+      "width": 15,
+      "paddingLeft": 1
     },
     "bar": {
       "char": {
@@ -29,10 +30,10 @@
         "total": "░"
       },
       "border": {
-        "left": "",
-        "right": ""
+        "left": "▕",
+        "right": "▏"
       },
-      "width": 8
+      "width": 10
     },
     "percent": {
       "type": 3,
@@ -48,52 +49,52 @@
       "type": "title",
       "color": {
         "user": "#00D7FF",
-        "at": "#8195AE",
-        "host": "#A78BFA"
+        "at": "#7A8DA6",
+        "host": "#8B5CF6"
       }
     },
     "separator",
-    { "type": "os", "key": "󰣇 OS" },
-    { "type": "host", "key": "󰌢 Host" },
-    { "type": "kernel", "key": "󰒋 Kernel" },
-    { "type": "uptime", "key": "󰥔 Uptime" },
-    { "type": "packages", "key": "󰏖 Packages" },
-    { "type": "shell", "key": "󰆍 Shell" },
-    { "type": "display", "key": "󰇄 Display" },
-    { "type": "de", "key": "󰇄 DE" },
-    { "type": "wm", "key": "󰒃 WM" },
-    { "type": "theme", "key": "󰏘 Theme" },
-    { "type": "terminal", "key": "󰆍 Terminal" },
-    { "type": "cpu", "key": "󰻠 CPU" },
-    { "type": "gpu", "key": "󰢮 GPU" },
+    { "type": "os", "key": "󰣇  OS" },
+    { "type": "host", "key": "󰌢  Host" },
+    { "type": "kernel", "key": "󰒋  Kernel" },
+    { "type": "uptime", "key": "󰥔  Uptime" },
+    { "type": "packages", "key": "󰏖  Packages" },
+    { "type": "shell", "key": "󰆍  Shell" },
+    { "type": "display", "key": "󰍹  Display" },
+    { "type": "de", "key": "󰇄  DE" },
+    { "type": "wm", "key": "󰒃  WM" },
+    { "type": "theme", "key": "󰏘  Theme" },
+    { "type": "terminal", "key": "󰆍  Terminal" },
+    { "type": "cpu", "key": "󰻠  CPU" },
+    { "type": "gpu", "key": "󰢮  GPU" },
     {
       "type": "memory",
-      "key": "󰍛 RAM",
+      "key": "󰍛  Memory",
       "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "swap",
-      "key": "󰍛 Swap",
+      "key": "󰍛  Swap",
       "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "disk",
-      "key": "󰋊 Disk",
+      "key": "󰋊  Storage",
       "folders": "/",
       "percent": { "type": 3, "green": 65, "yellow": 85 }
     },
     {
       "type": "battery",
-      "key": "󰁹 Power",
+      "key": "󰁹  Power",
       "percent": { "type": 3, "green": 50, "yellow": 25 }
     },
     {
       "type": "localip",
-      "key": "󰖟 Net",
+      "key": "󰖟  Interface",
       "defaultRouteOnly": true,
       "showIpv4": true,
       "showIpv6": false,
-      "format": "{ifname} · ACTIVE (IP hidden)"
+      "format": "{ifname} · ONLINE (IP redacted)"
     },
     "break",
     {
