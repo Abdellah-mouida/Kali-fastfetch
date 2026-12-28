@@ -240,34 +240,50 @@ kff_render_gradient_art() {
         } else if (scheme == "mono") {
           r = 230; g = 241; b = 255
         } else {
-          # Smooth 3-stop cyber gradient: #00D7FF -> #367BF5 -> #A78BFA
-          if (t <= 0.5) {
-            u = t * 2.0
-            r = int(0 + (54 - 0) * u)
-            g = int(215 + (123 - 215) * u)
-            b = int(255 + (245 - 255) * u)
+          # Smooth 5-stop spectrum: Crimson #E11D48 -> Magenta #D946EF -> Violet #8B5CF6 -> Blue #367BF5 -> Cyan #00D7FF
+          if (t <= 0.25) {
+            u = t / 0.25
+            r = int(225 + (217 - 225) * u)
+            g = int(29 + (70 - 29) * u)
+            b = int(72 + (239 - 72) * u)
+          } else if (t <= 0.50) {
+            u = (t - 0.25) / 0.25
+            r = int(217 + (139 - 217) * u)
+            g = int(70 + (92 - 70) * u)
+            b = int(239 + (246 - 239) * u)
+          } else if (t <= 0.75) {
+            u = (t - 0.50) / 0.25
+            r = int(139 + (54 - 139) * u)
+            g = int(92 + (123 - 92) * u)
+            b = int(246 + (245 - 246) * u)
           } else {
-            u = (t - 0.5) * 2.0
-            r = int(54 + (167 - 54) * u)
-            g = int(123 + (139 - 123) * u)
-            b = int(245 + (250 - 245) * u)
+            u = (t - 0.75) / 0.25
+            r = int(54 + (0 - 54) * u)
+            g = int(123 + (215 - 123) * u)
+            b = int(245 + (255 - 245) * u)
           }
         }
         if (mode == "truecolor") {
           printf "\033[1;38;2;%d;%d;%dm%s\033[0m\n", r, g, b, lines[i]
         } else if (mode == "256") {
-          if (t < 0.35) c = 45
-          else if (t < 0.72) c = 33
-          else c = 141
+          if (t < 0.20) c = 197
+          else if (t < 0.42) c = 165
+          else if (t < 0.62) c = 135
+          else if (t < 0.82) c = 33
+          else c = 45
           if (scheme == "cyan") c = 45
           else if (scheme == "blue") c = 33
-          else if (scheme == "violet") c = 141
+          else if (scheme == "violet") c = 135
           else if (scheme == "mono") c = 255
           printf "\033[1;38;5;%dm%s\033[0m\n", c, lines[i]
         } else {
-          if (t < 0.5) c = 96
-          else c = 94
-          if (scheme == "violet") c = 95
+          if (t < 0.30) c = 91
+          else if (t < 0.60) c = 95
+          else if (t < 0.82) c = 94
+          else c = 96
+          if (scheme == "cyan") c = 96
+          else if (scheme == "blue") c = 94
+          else if (scheme == "violet") c = 95
           else if (scheme == "mono") c = 97
           printf "\033[1;%dm%s\033[0m\n", c, lines[i]
         }

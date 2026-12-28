@@ -186,14 +186,22 @@ def base_color(t):
     if scheme == "blue":
         return (54, 123, 245)
     if scheme == "violet":
-        return (167, 139, 250)
+        return (139, 92, 246)
     if scheme == "mono":
         return (230, 241, 255)
-    if t <= 0.5:
-        u = t * 2.0
-        return (lerp(0, 54, u), lerp(215, 123, u), lerp(255, 245, u))
-    u = (t - 0.5) * 2.0
-    return (lerp(54, 167, u), lerp(123, 139, u), lerp(245, 250, u))
+    stops = [
+        (225, 29, 72),   # Crimson
+        (217, 70, 239),  # Magenta
+        (139, 92, 246),  # Violet
+        (54, 123, 245),  # Electric blue
+        (0, 215, 255),   # Cyan
+    ]
+    t = max(0.0, min(1.0, t))
+    scaled = t * (len(stops) - 1)
+    idx = min(len(stops) - 2, int(scaled))
+    u = scaled - idx
+    c0, c1 = stops[idx], stops[idx + 1]
+    return (lerp(c0[0], c1[0], u), lerp(c0[1], c1[1], u), lerp(c0[2], c1[2], u))
 
 def center_pad(width):
     return " " * max(0, (cols - width) // 2)
