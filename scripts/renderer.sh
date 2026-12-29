@@ -240,24 +240,30 @@ kff_render_gradient_art() {
         } else if (scheme == "mono") {
           r = 230; g = 241; b = 255
         } else {
-          # Smooth 5-stop spectrum: Crimson #E11D48 -> Magenta #D946EF -> Violet #8B5CF6 -> Blue #367BF5 -> Cyan #00D7FF
-          if (t <= 0.25) {
-            u = t / 0.25
-            r = int(225 + (217 - 225) * u)
-            g = int(29 + (70 - 29) * u)
-            b = int(72 + (239 - 72) * u)
-          } else if (t <= 0.50) {
-            u = (t - 0.25) / 0.25
-            r = int(217 + (139 - 217) * u)
-            g = int(70 + (92 - 70) * u)
-            b = int(239 + (246 - 239) * u)
-          } else if (t <= 0.75) {
-            u = (t - 0.50) / 0.25
-            r = int(139 + (54 - 139) * u)
-            g = int(92 + (123 - 92) * u)
-            b = int(246 + (245 - 246) * u)
+          # Smooth 6-stop depth gradient:
+          # Deep Violet #3B1578 -> Dark Purple #5B21B6 -> Dark Indigo #312E81 -> Midnight Blue #1D409E -> Electric Blue #367BF5 -> Cyan #00D7FF
+          if (t <= 0.20) {
+            u = t / 0.20
+            r = int(59 + (91 - 59) * u)
+            g = int(21 + (33 - 21) * u)
+            b = int(120 + (182 - 120) * u)
+          } else if (t <= 0.40) {
+            u = (t - 0.20) / 0.20
+            r = int(91 + (49 - 91) * u)
+            g = int(33 + (46 - 33) * u)
+            b = int(182 + (129 - 182) * u)
+          } else if (t <= 0.60) {
+            u = (t - 0.40) / 0.20
+            r = int(49 + (29 - 49) * u)
+            g = int(46 + (64 - 46) * u)
+            b = int(129 + (158 - 129) * u)
+          } else if (t <= 0.80) {
+            u = (t - 0.60) / 0.20
+            r = int(29 + (54 - 29) * u)
+            g = int(64 + (123 - 64) * u)
+            b = int(158 + (245 - 158) * u)
           } else {
-            u = (t - 0.75) / 0.25
+            u = (t - 0.80) / 0.20
             r = int(54 + (0 - 54) * u)
             g = int(123 + (215 - 123) * u)
             b = int(245 + (255 - 245) * u)
@@ -266,10 +272,10 @@ kff_render_gradient_art() {
         if (mode == "truecolor") {
           printf "\033[1;38;2;%d;%d;%dm%s\033[0m\n", r, g, b, lines[i]
         } else if (mode == "256") {
-          if (t < 0.20) c = 197
-          else if (t < 0.42) c = 165
-          else if (t < 0.62) c = 135
-          else if (t < 0.82) c = 33
+          if (t < 0.22) c = 54
+          else if (t < 0.45) c = 55
+          else if (t < 0.65) c = 19
+          else if (t < 0.85) c = 33
           else c = 45
           if (scheme == "cyan") c = 45
           else if (scheme == "blue") c = 33
@@ -277,8 +283,7 @@ kff_render_gradient_art() {
           else if (scheme == "mono") c = 255
           printf "\033[1;38;5;%dm%s\033[0m\n", c, lines[i]
         } else {
-          if (t < 0.30) c = 91
-          else if (t < 0.60) c = 95
+          if (t < 0.45) c = 95
           else if (t < 0.82) c = 94
           else c = 96
           if (scheme == "cyan") c = 96

@@ -190,11 +190,12 @@ def base_color(t):
     if scheme == "mono":
         return (230, 241, 255)
     stops = [
-        (225, 29, 72),   # Crimson
-        (217, 70, 239),  # Magenta
-        (139, 92, 246),  # Violet
+        (59, 21, 120),   # Deep violet
+        (91, 33, 182),   # Dark purple
+        (49, 46, 129),   # Dark indigo
+        (29, 64, 158),   # Midnight blue
         (54, 123, 245),  # Electric blue
-        (0, 215, 255),   # Cyan
+        (0, 215, 255),   # Cyan highlight
     ]
     t = max(0.0, min(1.0, t))
     scaled = t * (len(stops) - 1)
