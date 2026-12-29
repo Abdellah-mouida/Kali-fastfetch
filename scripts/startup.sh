@@ -43,7 +43,27 @@ kff_startup_run() {
       kff_run_fastfetch "$_kff_share_dir" "$_kff_cfg_dir" "info" "$_kff_theme" "$_kff_logo_scheme" "$KFF_ICON_MODE" "${KFF_SHOW_IP:-false}" "${KFF_RAW_FASTFETCH:-false}"
       return $?
       ;;
-    animate)
+    tui|animate)
+      if kff_can_animate && command -v python3 >/dev/null 2>&1 && [ -r "$_kff_share_dir/scripts/tui.py" ]; then
+        _kff_real_ff=$(kff_resolve_real_fastfetch "$_kff_share_dir" "${KFF_SELF_PATH:-}" 2>/dev/null || true)
+        if [ -z "$_kff_real_ff" ]; then
+          printf 'Error: fastfetch telemetry binary not found.\n' >&2
+          return 127
+        fi
+        python3 "$_kff_share_dir/scripts/tui.py" \
+          "$_kff_share_dir" \
+          "$_kff_real_ff" \
+          "$KFF_RESOLVED_LAYOUT" \
+          "$_kff_theme" \
+          "${KFF_COLOR_MODE:-truecolor}" \
+          "$KFF_ICON_MODE" \
+          "$_kff_logo_scheme" \
+          "$_kff_speed" \
+          "${KFF_SHOW_IP:-false}" \
+          "$_kff_show_boot" \
+          "$_kff_show_scan"
+        return $?
+      fi
       if kff_can_animate; then
         kff_run_animation "$_kff_share_dir" "$_kff_speed" "$_kff_show_boot" "$_kff_show_scan" "$_kff_logo_scheme"
       fi

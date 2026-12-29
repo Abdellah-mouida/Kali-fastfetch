@@ -1,8 +1,10 @@
 #!/bin/sh
-# KaliFastfetch CLI entrypoint.
+# Kali Fastfetch V3 — Single User-Facing Entrypoint
 set -eu
 
-KFF_VERSION="2.0.0"
+KFF_VERSION="3.0.0"
+KFF_SELF_PATH=$0
+export KFF_SELF_PATH
 
 kff_resolve_paths() {
   _self=$0
@@ -11,6 +13,8 @@ kff_resolve_paths() {
   else
     _resolved=$_self
   fi
+  KFF_SELF_PATH=$_resolved
+  export KFF_SELF_PATH
   _bin_dir=$(CDPATH= cd -- "$(dirname -- "$_resolved")" && pwd)
   _parent_dir=$(CDPATH= cd -- "$_bin_dir/.." && pwd)
 
@@ -23,6 +27,46 @@ kff_resolve_paths() {
   KFF_CONF_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
   KFF_CFG_DIR="$KFF_CONF_HOME/kalifastfetch"
   KFF_FF_CFG_DIR="$KFF_CONF_HOME/fastfetch"
+}
+
+kff_should_passthrough_native() {
+  # Detect upstream Fastfetch CLI invocations so tools/scripts using `fastfetch -s ... --format json`
+  # or `--config ...` pass straight through to the private compiled binary.
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --format|--format=*|--structure|--structure=*|--config|--config=*|--gen-config|--gen-config=*|--gen-config-force|--gen-config-force=*|--list-*|--show-errors|--show-errors=*|--pipe|--pipe=*|--logo-type|--logo-type=*|--logo-position|--logo-position=*|--logo-width|--logo-width=*|--logo-height|--logo-height=*|--logo-padding*|--logo-color-*|--data-raw|--data-raw=*|--thread|--thread=*|--stat|--stat=*|--help-raw|--version-raw)
+        return 0
+        ;;
+      -s)
+        # `-s` alone is V3 static mode; `-s <modules>` is Fastfetch --structure
+        if [ $# -ge 2 ]; then
+          case "$2" in
+            -*) ;;
+            *) return 0 ;;
+          esac
+        fi
+        ;;
+      -c)
+        # `-c` alone is V3 compact mode; `-c <path/none>` is Fastfetch --config
+        if [ $# -ge 2 ]; then
+          case "$2" in
+            none|*.json|*.jsonc|*/*) return 0 ;;
+          esac
+        fi
+        ;;
+      -l)
+        # `-l` alone is V3 logo mode; `-l <name>` is Fastfetch --logo
+        if [ $# -ge 2 ]; then
+          case "$2" in
+            -*) ;;
+            *) return 0 ;;
+          esac
+        fi
+        ;;
+    esac
+    shift
+  done
+  return 1
 }
 
 kff_load_user_config() {
@@ -54,16 +98,16 @@ kff_load_user_config() {
 
 kff_usage() {
   cat <<EOF
-KaliFastfetch v${KFF_VERSION} — Animated Kali Linux Hacker Dashboard
+Kali Fastfetch V3 (${KFF_VERSION}) — Animated Cybersecurity Workstation Interface
 
 Usage:
-  kalifastfetch [OPTIONS]
+  fastfetch [OPTIONS]
 
 Display Modes:
-  -a, --animate            Play startup animation sequence, then show dashboard
-  -s, --static             Show dashboard immediately without animation (default)
+  -a, --animate            Launch full-screen animated V3 dashboard (TTY default)
+  -s, --static             Show static V3 dashboard without entering TUI
   -l, --logo               Render only the Kali dragon and wordmark
-  -i, --info               Render only the Hacker Mode information dashboard
+  -i, --info               Render only the static system intelligence dashboard
   -c, --compact            Use compact layout and compact Braille dragon
 
 Appearance & Dashboard:
@@ -74,14 +118,17 @@ Appearance & Dashboard:
       --icons <mode>       Icon set: auto | nerd | unicode | ascii
       --show-ip            Include active local IP address (hidden by default)
       --raw-fastfetch      Bypass dashboard renderer and use raw Fastfetch output
-      --no-boot            Skip boot diagnostics during --animate
-      --no-scan            Skip cyber scan beam during --animate
+      --no-boot            Skip boot diagnostics sequence
+      --no-scan            Skip cyber scan beam sequence
       --no-color           Disable ANSI color output
 
 Diagnostics & Info:
       --check              Inspect terminal, icons, assets, and dependencies
   -v, --version            Show version information
   -h, --help               Show this help message
+
+Native Fastfetch flags (such as \`-s <modules> --format json\` or \`--config <file>\`)
+pass directly to the internal Fastfetch telemetry binary.
 
 Configuration:
   User config file: ${XDG_CONFIG_HOME:-$HOME/.config}/kalifastfetch/config.conf
@@ -95,8 +142,9 @@ kff_run_check() {
   kff_term_size
   kff_select_layout
   kff_probe_system
+  _real_ff=$(kff_resolve_real_fastfetch "$KFF_SHARE_DIR" "$KFF_SELF_PATH" 2>/dev/null || true)
 
-  printf 'KaliFastfetch v%s — Environment Diagnostics\n' "$KFF_VERSION"
+  printf 'Kali Fastfetch V3 (%s) — Environment Diagnostics\n' "$KFF_VERSION"
   printf '  Share directory : %s\n' "$KFF_SHARE_DIR"
   printf '  Config directory: %s\n' "$KFF_CFG_DIR"
   printf '  Terminal size   : %sx%s\n' "$KFF_COLS" "$KFF_LINES"
@@ -105,16 +153,16 @@ kff_run_check() {
   printf '  Local IP policy : %s\n' "$([ "${KFF_SHOW_IP:-false}" = "true" ] && printf 'shown' || printf 'hidden (privacy default)')"
   printf '  Auto layout     : %s\n' "$KFF_RESOLVED_LAYOUT"
   printf '  Detected OS     : %s (%s)\n' "$KFF_SYS_OS" "$KFF_SYS_KERNEL"
-  if command -v fastfetch >/dev/null 2>&1; then
-    printf '  Fastfetch       : %s\n' "$(fastfetch --version 2>/dev/null | head -n 1)"
+  if [ -n "$_real_ff" ]; then
+    printf '  Fastfetch core  : %s (%s)\n' "$("$_real_ff" --version 2>/dev/null | head -n 1)" "$_real_ff"
   else
-    printf '  Fastfetch       : MISSING\n'
+    printf '  Fastfetch core  : MISSING\n'
   fi
   if command -v python3 >/dev/null 2>&1; then
-    printf '  Dashboard engine: python3 Hacker Mode + Fastfetch JSON\n'
-    printf '  Anim engine     : python3 truecolor + POSIX sh fallback\n'
+    printf '  V3 TUI engine   : python3 full-screen TUI + static dashboard\n'
+    printf '  Anim engine     : python3 truecolor + POSIX fallback\n'
   else
-    printf '  Dashboard engine: Fastfetch native fallback\n'
+    printf '  V3 TUI engine   : Fastfetch native fallback (python3 missing)\n'
     printf '  Anim engine     : POSIX sh + awk fallback\n'
   fi
   for _asset in kali-dragon.txt kali-dragon-compact.txt kali-wordmark.txt; do
@@ -126,8 +174,25 @@ kff_run_check() {
   done
 }
 
+kff_resolve_paths
+
+if kff_should_passthrough_native "$@"; then
+  if [ ! -r "$KFF_SHARE_DIR/scripts/system-info.sh" ]; then
+    printf 'Error: missing Kali Fastfetch library: %s/scripts/system-info.sh\n' "$KFF_SHARE_DIR" >&2
+    exit 1
+  fi
+  # shellcheck disable=SC1090
+  . "$KFF_SHARE_DIR/scripts/system-info.sh"
+  _real_ff=$(kff_resolve_real_fastfetch "$KFF_SHARE_DIR" "$KFF_SELF_PATH" 2>/dev/null || true)
+  if [ -z "$_real_ff" ]; then
+    printf 'Error: internal fastfetch telemetry binary not found.\n' >&2
+    exit 127
+  fi
+  exec "$_real_ff" "$@"
+fi
+
 # Defaults (may be overridden by env vars, config.conf, or CLI flags)
-KFF_ANIMATE=${KFF_ANIMATE:-false}
+KFF_ANIMATE=${KFF_ANIMATE:-true}
 KFF_SPEED=${KFF_SPEED:-normal}
 KFF_THEME=${KFF_THEME:-cyber}
 KFF_LOGO_COLOR=${KFF_LOGO_COLOR:-gradient}
@@ -155,7 +220,7 @@ _CHECK_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     -a|--animate)
-      _CLI_ACTION="animate"
+      _CLI_ACTION="tui"
       ;;
     -s|--static)
       _CLI_ACTION="static"
@@ -230,7 +295,7 @@ while [ $# -gt 0 ]; do
       _CHECK_ONLY=1
       ;;
     -v|--version)
-      printf 'KaliFastfetch %s\n' "$KFF_VERSION"
+      printf 'Kali Fastfetch V3 (%s)\n' "$KFF_VERSION"
       exit 0
       ;;
     -h|--help)
@@ -238,14 +303,13 @@ while [ $# -gt 0 ]; do
       exit 0
       ;;
     *)
-      printf 'Error: unknown option: %s\nRun "kalifastfetch --help" for usage.\n' "$1" >&2
+      printf 'Error: unknown option: %s\nRun "fastfetch --help" for usage.\n' "$1" >&2
       exit 2
       ;;
   esac
   shift
 done
 
-kff_resolve_paths
 kff_load_user_config
 
 # Re-apply explicit CLI flags with highest precedence
@@ -264,7 +328,7 @@ export KFF_SPEED KFF_THEME KFF_LOGO_COLOR KFF_LAYOUT KFF_COLOR KFF_ICONS KFF_SHO
 
 for _lib in renderer.sh icons.sh system-info.sh animation.sh startup.sh; do
   if [ ! -r "$KFF_SHARE_DIR/scripts/$_lib" ]; then
-    printf 'Error: missing KaliFastfetch library: %s/scripts/%s\n' "$KFF_SHARE_DIR" "$_lib" >&2
+    printf 'Error: missing Kali Fastfetch library: %s/scripts/%s\n' "$KFF_SHARE_DIR" "$_lib" >&2
     exit 1
   fi
   # shellcheck disable=SC1090
@@ -279,9 +343,16 @@ fi
 if [ -n "$_CLI_ACTION" ]; then
   _ACTION=$_CLI_ACTION
 elif [ "$KFF_ANIMATE" = "true" ] || [ "$KFF_ANIMATE" = "1" ]; then
-  _ACTION="animate"
+  _ACTION="tui"
 else
   _ACTION="static"
+fi
+
+# Never launch TUI in non-interactive pipes, dumb terminals, NO_COLOR, or raw-fastfetch mode
+if [ "$_ACTION" = "tui" ]; then
+  if [ ! -t 1 ] || [ "${TERM:-}" = "dumb" ] || [ -n "${NO_COLOR:-}" ] || [ "${KFF_COLOR:-auto}" = "off" ] || [ "${KFF_RAW_FASTFETCH:-false}" = "true" ]; then
+    _ACTION="static"
+  fi
 fi
 
 kff_startup_run \

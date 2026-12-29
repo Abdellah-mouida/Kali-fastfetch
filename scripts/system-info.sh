@@ -1,6 +1,66 @@
 #!/bin/sh
 # KaliFastfetch dynamic system probe & Fastfetch execution layer.
 
+kff_resolve_real_fastfetch() {
+  _kff_share_dir=${1:-${KFF_SHARE_DIR:-}}
+  _kff_self_path=${2:-${KFF_SELF_PATH:-}}
+  _kff_self_real=""
+  if [ -n "$_kff_self_path" ] && command -v readlink >/dev/null 2>&1; then
+    _kff_self_real=$(readlink -f "$_kff_self_path" 2>/dev/null || printf '%s' "$_kff_self_path")
+  else
+    _kff_self_real=$_kff_self_path
+  fi
+
+  _kff_is_real_bin() {
+    _cand=$1
+    [ -n "$_cand" ] && [ -x "$_cand" ] && [ ! -d "$_cand" ] || return 1
+    if command -v readlink >/dev/null 2>&1; then
+      _cand_real=$(readlink -f "$_cand" 2>/dev/null || printf '%s' "$_cand")
+    else
+      _cand_real=$_cand
+    fi
+    if [ -n "$_kff_self_real" ] && [ "$_cand_real" = "$_kff_self_real" ]; then
+      return 1
+    fi
+    if head -c 256 "$_cand" 2>/dev/null | grep -q "Kali Fastfetch V3\|KaliFastfetch"; then
+      return 1
+    fi
+    return 0
+  }
+
+  if [ -n "$_kff_share_dir" ] && _kff_is_real_bin "$_kff_share_dir/libexec/fastfetch"; then
+    KFF_REAL_FASTFETCH="$_kff_share_dir/libexec/fastfetch"
+    export KFF_REAL_FASTFETCH
+    printf '%s\n' "$KFF_REAL_FASTFETCH"
+    return 0
+  fi
+
+  _kff_old_ifs=$IFS
+  IFS=':'
+  for _kff_dir in ${PATH:-}; do
+    [ -n "$_kff_dir" ] || continue
+    if _kff_is_real_bin "$_kff_dir/fastfetch"; then
+      IFS=$_kff_old_ifs
+      KFF_REAL_FASTFETCH="$_kff_dir/fastfetch"
+      export KFF_REAL_FASTFETCH
+      printf '%s\n' "$KFF_REAL_FASTFETCH"
+      return 0
+    fi
+  done
+  IFS=$_kff_old_ifs
+
+  for _kff_sys_cand in /usr/bin/fastfetch /bin/fastfetch /usr/local/bin/fastfetch; do
+    if _kff_is_real_bin "$_kff_sys_cand"; then
+      KFF_REAL_FASTFETCH="$_kff_sys_cand"
+      export KFF_REAL_FASTFETCH
+      printf '%s\n' "$KFF_REAL_FASTFETCH"
+      return 0
+    fi
+  done
+
+  return 1
+}
+
 kff_probe_system() {
   KFF_SYS_USER=$(id -un 2>/dev/null || printf '%s' "${USER:-kali}")
   KFF_SYS_HOST=$(hostname 2>/dev/null || uname -n 2>/dev/null || printf 'localhost')
@@ -77,8 +137,9 @@ kff_run_fastfetch() {
   _kff_show_ip=${7:-${KFF_SHOW_IP:-false}}
   _kff_raw=${8:-${KFF_RAW_FASTFETCH:-false}}
 
-  if ! command -v fastfetch >/dev/null 2>&1; then
-    printf '%s\n' 'Error: fastfetch is not installed.' 'On Kali Linux: sudo apt update && sudo apt install fastfetch' >&2
+  _kff_real_ff=$(kff_resolve_real_fastfetch "$_kff_share_dir" "${KFF_SELF_PATH:-}" 2>/dev/null || true)
+  if [ -z "$_kff_real_ff" ]; then
+    printf '%s\n' 'Error: fastfetch telemetry binary is not installed.' 'On Kali Linux: sudo apt update && sudo apt install fastfetch' >&2
     return 127
   fi
 
@@ -98,7 +159,7 @@ kff_run_fastfetch() {
   # Primary Hacker Mode Dashboard path (Fastfetch JSON telemetry -> modular renderer)
   if [ "$_kff_raw" != "true" ] && command -v python3 >/dev/null 2>&1 && [ -r "$_kff_share_dir/scripts/dashboard.py" ]; then
     _kff_modules="title:os:host:kernel:uptime:packages:shell:display:de:wm:theme:icons:font:terminal:terminalfont:cpu:cpuusage:gpu:memory:swap:disk:battery:localip"
-    _kff_ff_json=$(fastfetch -s "$_kff_modules" --format json 2>/dev/null || true)
+    _kff_ff_json=$("$_kff_real_ff" -s "$_kff_modules" --format json 2>/dev/null || true)
     if [ -n "$_kff_ff_json" ]; then
       printf '%s\n' "$_kff_ff_json" | python3 "$_kff_share_dir/scripts/dashboard.py" \
         "$_kff_mode" \
@@ -126,21 +187,21 @@ kff_run_fastfetch() {
   fi
 
   if [ -z "$_kff_logo_asset" ]; then
-    exec fastfetch --config "$_kff_cfg_file" --logo none --pipe "$_kff_pipe_flag"
+    exec "$_kff_real_ff" --config "$_kff_cfg_file" --logo none --pipe "$_kff_pipe_flag"
   fi
 
   if [ "${KFF_COLOR_MODE:-none}" = "none" ]; then
     if [ "$_kff_mode" = "top" ]; then
-      exec fastfetch --config "$_kff_cfg_file" --logo-type file --logo "$_kff_logo_asset" --logo-position top --pipe true
+      exec "$_kff_real_ff" --config "$_kff_cfg_file" --logo-type file --logo "$_kff_logo_asset" --logo-position top --pipe true
     else
-      exec fastfetch --config "$_kff_cfg_file" --logo-type file --logo "$_kff_logo_asset" --pipe true
+      exec "$_kff_real_ff" --config "$_kff_cfg_file" --logo-type file --logo "$_kff_logo_asset" --pipe true
     fi
   fi
 
   _kff_colored_logo=$(kff_render_gradient_art "$_kff_logo_asset" "$_kff_logo_scheme")
   if [ "$_kff_mode" = "top" ]; then
-    exec fastfetch --config "$_kff_cfg_file" --logo-type data-raw --logo "$_kff_colored_logo" --logo-position top --pipe "$_kff_pipe_flag"
+    exec "$_kff_real_ff" --config "$_kff_cfg_file" --logo-type data-raw --logo "$_kff_colored_logo" --logo-position top --pipe "$_kff_pipe_flag"
   else
-    exec fastfetch --config "$_kff_cfg_file" --logo-type data-raw --logo "$_kff_colored_logo" --pipe "$_kff_pipe_flag"
+    exec "$_kff_real_ff" --config "$_kff_cfg_file" --logo-type data-raw --logo "$_kff_colored_logo" --pipe "$_kff_pipe_flag"
   fi
 }

@@ -2,7 +2,7 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-CLI="$ROOT/bin/kalifastfetch"
+CLI="$ROOT/bin/fastfetch"
 TMP_BASE=$(mktemp -d /tmp/opencode/kff-rend-XXXXXX 2>/dev/null || mktemp -d /tmp/kff-rend-XXXXXX)
 trap 'rm -rf "$TMP_BASE"' EXIT
 
@@ -21,10 +21,13 @@ assert_ok() {
   fi
 }
 
-# 1. Argument handling
+# 1. Single fastfetch entrypoint, V3 version, & recursion-safe native pass-through
+assert_ok "bin/fastfetch is executable and bin/kalifastfetch is removed" sh -c 'test -x "$1" && test ! -e "$2"' _ "$CLI" "$ROOT/bin/kalifastfetch"
 assert_ok "--help exits 0" sh -c '"$1" --help >/dev/null' _ "$CLI"
-assert_ok "--version outputs KaliFastfetch" sh -c '"$1" --version | grep -q "KaliFastfetch"' _ "$CLI"
+assert_ok "--version outputs Kali Fastfetch V3 (3.0.0)" sh -c '"$1" --version | grep -q "Kali Fastfetch V3 (3.0.0)"' _ "$CLI"
 assert_ok "--check outputs diagnostics" sh -c '"$1" --check | grep -q "Environment Diagnostics"' _ "$CLI"
+assert_ok "Native pass-through (-s OS --format json) avoids recursion and TUI" sh -c 'PATH="$1/bin:$PATH" "$2" -s OS --format json | python3 -c "import json,sys; d=json.load(sys.stdin); assert isinstance(d,list) and d and d[0].get(\"type\")==\"OS\""' _ "$ROOT" "$CLI"
+assert_ok "Non-TTY pipe runs statically without alt-screen or pre-launch notice" sh -c 'NO_COLOR=1 "$1" | python3 -c "import sys; d=sys.stdin.read(); assert \"\x1b[?1049h\" not in d and \"Initializing...\" not in d and \"[01]\" in d"' _ "$CLI"
 
 set +e
 "$CLI" --unknown-flag >/dev/null 2>&1
@@ -188,14 +191,14 @@ mkdir -p "$MOCK_HOME/.local/share/kalifastfetch/assets" \
   "$MOCK_HOME/.local/bin" \
   "$MOCK_HOME/.config/fastfetch" \
   "$MOCK_HOME/.config/kalifastfetch"
-cp "$ROOT/bin/kalifastfetch" "$MOCK_HOME/.local/bin/kalifastfetch"
+cp "$ROOT/bin/fastfetch" "$MOCK_HOME/.local/bin/fastfetch"
 cp "$ROOT/scripts/"*.sh "$ROOT/scripts/dashboard.py" "$MOCK_HOME/.local/share/kalifastfetch/scripts/"
 cp "$ROOT/config/config.jsonc" "$MOCK_HOME/.local/share/kalifastfetch/config/config.jsonc"
 cp "$ROOT/config/themes/"*.jsonc "$MOCK_HOME/.local/share/kalifastfetch/config/themes/"
 cp "$ROOT/config/config.jsonc" "$MOCK_HOME/.config/fastfetch/config.jsonc"
 assert_ok "Missing dragon asset falls back cleanly without crashing" env \
   HOME="$MOCK_HOME" XDG_DATA_HOME="$MOCK_HOME/.local/share" XDG_CONFIG_HOME="$MOCK_HOME/.config" \
-  "$MOCK_HOME/.local/bin/kalifastfetch" --static >/dev/null 2>&1
+  "$MOCK_HOME/.local/bin/fastfetch" --static >/dev/null 2>&1
 
 # 8. Zsh invocation compatibility
 if command -v zsh >/dev/null 2>&1; then
