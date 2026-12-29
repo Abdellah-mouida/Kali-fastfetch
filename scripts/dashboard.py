@@ -222,6 +222,16 @@ class Stylist:
         self.icon_mode = icon_mode
         self.ascii_mode = icon_mode == "ascii"
 
+    def dim(self, text: str, rgb=None) -> str:
+        if self.color_mode == "none" or not text:
+            return text
+        if self.color_mode == "truecolor":
+            r, g, b = rgb or (76, 74, 122)
+            return f"\x1b[2;38;2;{r};{g};{b}m{text}\x1b[0m"
+        if self.color_mode == "256":
+            return f"\x1b[2;38;5;60m{text}\x1b[0m"
+        return f"\x1b[2;37m{text}\x1b[0m"
+
     def fg(self, rgb, bold: bool = False) -> str:
         if self.color_mode == "none":
             return ""
@@ -923,7 +933,7 @@ def build_console_panel(data: dict, panel_w: int, stylist: Stylist, show_ip: boo
         PALETTE["crimson"],
     ]
     dots = " ".join(stylist.paint(ic["dot"], c, bold=True) for c in swatches)
-    tag = stylist.gradient_text("KALI // WORKSTATION", [PALETTE["violet"], PALETTE["kali_blue"], PALETTE["cyan"]], bold=True)
+    tag = stylist.gradient_text("KALI // WORKSTATION V3", [PALETTE["violet"], PALETTE["kali_blue"], PALETTE["cyan"]], bold=True)
     left_foot = f"  {stylist.paint(heavy_hz * 2, PALETTE['dark_purple'])} {dots} "
     right_foot = f" {tag} {stylist.paint(heavy_hz * 2, PALETTE['cyan'])}"
     mid_len = max(2, panel_w - vis_width(left_foot) - vis_width(right_foot))
