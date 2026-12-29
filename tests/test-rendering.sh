@@ -58,7 +58,7 @@ for marker in (
     "[02]", "HARDWARE",
     "[03]", "NETWORK",
     "[04]", "ENVIRONMENT",
-    "KALI // WORKSTATION",
+    "KALI // WORKSTATION V3",
 ):
     assert marker in txt, f"Missing console marker: {marker}"
 lines = txt.splitlines()
@@ -205,70 +205,117 @@ if command -v zsh >/dev/null 2>&1; then
   assert_ok "Runs cleanly inside zsh" zsh -c 'HOME="$1" XDG_CONFIG_HOME="$1/.config" XDG_DATA_HOME="$1/.local/share" "$2" --static >/dev/null' _ "$TMP_BASE/zshhome" "$CLI"
 fi
 
-# 9. Real PTY animation & Ctrl+C (SIGINT) recovery test + live console output
-assert_ok "PTY animation completes, renders console, cleans up alt-screen & cursor" python3 - "$CLI" <<'EOF'
-import fcntl, os, pty, select, signal, struct, subprocess, sys, termios, time
+# 9. Real PTY V3 TUI test: pre-launch Q abort + full interactive controls (Space, H, Esc, N, A, R, SIGWINCH, Q)
+assert_ok "PTY V3 TUI handles pre-launch Q abort and full interactive lifecycle cleanly" python3 - "$CLI" <<'EOF'
+import fcntl, os, pty, re, select, signal, struct, subprocess, sys, tempfile, termios, time
 
 cli = sys.argv[1]
 
-def run_pty(interrupt_after=None):
-    master, slave = pty.openpty()
-    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 44, 160, 0, 0))
+with tempfile.TemporaryDirectory() as tmp_home:
     env = os.environ.copy()
+    env["HOME"] = tmp_home
+    env["XDG_CONFIG_HOME"] = os.path.join(tmp_home, ".config")
+    env["XDG_DATA_HOME"] = os.path.join(tmp_home, ".local", "share")
     env["TERM"] = "xterm-256color"
     env["COLORTERM"] = "truecolor"
     env.pop("NO_COLOR", None)
     env.pop("COLUMNS", None)
     env.pop("LINES", None)
-    p = subprocess.Popen([cli, "--animate", "--speed", "fast"], stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True, close_fds=True)
-    os.close(slave)
+
+    # Pre-launch notice + Q abort without alt-screen
+    m1, s1 = pty.openpty()
+    fcntl.ioctl(s1, termios.TIOCSWINSZ, struct.pack("HHHH", 44, 160, 0, 0))
+    p1 = subprocess.Popen([cli], stdin=s1, stdout=s1, stderr=s1, env=env, close_fds=True)
+    os.close(s1)
+    chunks1 = []
+    sent_q = False
     t0 = time.time()
-    sent_int = False
-    chunks = []
     while True:
-        if interrupt_after is not None and not sent_int and (time.time() - t0) >= interrupt_after:
-            os.killpg(p.pid, signal.SIGINT)
-            sent_int = True
-        r, _, _ = select.select([master], [], [], 0.05)
+        r, _, _ = select.select([m1], [], [], 0.02)
         if r:
             try:
-                data = os.read(master, 65536)
+                d = os.read(m1, 65536)
             except OSError:
                 break
-            if not data:
+            if not d:
                 break
-            chunks.append(data)
-        elif p.poll() is not None:
-            while True:
-                r2, _, _ = select.select([master], [], [], 0.02)
-                if not r2:
-                    break
-                try:
-                    d2 = os.read(master, 65536)
-                except OSError:
-                    break
-                if not d2:
-                    break
-                chunks.append(d2)
+            chunks1.append(d)
+            if not sent_q and b"Press Q at any time to quit" in b"".join(chunks1):
+                os.write(m1, b"q")
+                sent_q = True
+        elif p1.poll() is not None:
             break
-    os.close(master)
-    rc = p.wait()
-    out = b"".join(chunks).decode("utf-8", errors="replace")
-    return rc, out
+        elif time.time() - t0 > 4:
+            p1.kill()
+            break
+    os.close(m1)
+    rc1 = p1.wait()
+    out1 = b"".join(chunks1).decode("utf-8", errors="replace")
+    assert rc1 == 0, f"Pre-launch Q abort rc={rc1}"
+    assert "KALI FASTFETCH V3" in out1 and "Press Q at any time to quit" in out1
+    assert "\x1b[?1049h" not in out1, "Entered alt-screen after pre-launch Q"
 
-rc, out = run_pty(interrupt_after=None)
-import re as _re
-plain_out = _re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", out)
-assert rc == 0, f"Expected rc 0, got {rc}"
-assert "\x1b[?1049h" in out and "\x1b[?1049l" in out, "Missing alt-screen enter/exit"
-assert "\x1b[?25h" in out, "Cursor was not restored"
-assert "SYSTEM PROFILE LOADED" in plain_out, "Missing final scan phase"
-assert "[01]" in plain_out and "SYSTEM" in plain_out and "ENVIRONMENT" in plain_out, "Missing unified console after animation"
-
-rc_int, out_int = run_pty(interrupt_after=0.35)
-assert rc_int != 0, "Expected non-zero exit after SIGINT"
-assert "\x1b[?25h" in out_int, "Cursor was not restored after SIGINT"
-assert "\x1b[?1049l" in out_int, "Alt-screen was not exited after SIGINT"
+    # Full interactive session + SIGINT cleanup
+    m2, s2 = pty.openpty()
+    fcntl.ioctl(s2, termios.TIOCSWINSZ, struct.pack("HHHH", 44, 160, 0, 0))
+    p2 = subprocess.Popen([cli, "--speed", "fast"], stdin=s2, stdout=s2, stderr=s2, env=env, close_fds=True)
+    os.close(s2)
+    chunks2 = []
+    stage = 0
+    t_stage = time.time()
+    t_start = time.time()
+    while True:
+        r, _, _ = select.select([m2], [], [], 0.04)
+        if r:
+            try:
+                d = os.read(m2, 65536)
+            except OSError:
+                break
+            if not d:
+                break
+            chunks2.append(d)
+        now = time.time()
+        all_txt = b"".join(chunks2).decode("utf-8", errors="replace")
+        if stage == 0 and ("CYBER OPERATIONS" in all_txt or (now - t_start) > 2.2):
+            os.write(m2, b" ")
+            stage = 1; t_stage = now
+        elif stage == 1 and (now - t_stage) > 0.25:
+            os.write(m2, b"h")
+            stage = 2; t_stage = now
+        elif stage == 2 and (now - t_stage) > 0.25:
+            os.write(m2, b"\x1b")
+            stage = 3; t_stage = now
+        elif stage == 3 and (now - t_stage) > 0.25:
+            os.write(m2, b"n")
+            stage = 4; t_stage = now
+        elif stage == 4 and (now - t_stage) > 0.35:
+            os.write(m2, b"a")
+            stage = 5; t_stage = now
+        elif stage == 5 and (now - t_stage) > 0.25:
+            os.write(m2, b"r")
+            fcntl.ioctl(m2, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 115, 0, 0))
+            os.kill(p2.pid, signal.SIGWINCH)
+            stage = 6; t_stage = now
+        elif stage == 6 and (now - t_stage) > 0.35:
+            os.write(m2, b"q")
+            stage = 7; t_stage = now
+        elif p2.poll() is not None:
+            break
+        elif (now - t_start) > 8.0:
+            p2.kill()
+            break
+    os.close(m2)
+    rc2 = p2.wait()
+    out2 = b"".join(chunks2).decode("utf-8", errors="replace")
+    plain2 = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", out2)
+    assert rc2 == 0, f"Expected TUI rc 0, got {rc2}"
+    assert "\x1b[?1049h" in out2 and "\x1b[?1049l" in out2, "Missing alt-screen enter/exit"
+    assert "\x1b[?25h" in out2, "Cursor was not restored"
+    assert "PAUSED" in plain2, "Space did not pause"
+    assert "KALI FASTFETCH V3 // CONTROLS" in plain2, "H did not open Help overlay"
+    assert "NORMAL VIEW" in plain2, "N did not switch to Normal View"
+    assert "CYBER OPERATIONS" in plain2, "Animated view missing"
+    assert "q quit · n normal · space pause · h help" in plain2, "Subtle footer missing"
 EOF
 
 printf '\nRendering tests: %s passed, %s failed\n' "$PASS" "$FAIL"

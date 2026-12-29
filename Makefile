@@ -12,26 +12,29 @@ help:
 		'  make uninstall        Uninstall KaliFastfetch and restore backups'
 
 lint:
-	@for f in install.sh uninstall.sh bin/kalifastfetch scripts/*.sh tests/*.sh; do \
+	@for f in install.sh uninstall.sh bin/fastfetch scripts/*.sh tests/*.sh; do \
 		sh -n "$$f" && printf '[OK] sh -n %s\n' "$$f"; \
 	done
 	@if command -v python3 >/dev/null 2>&1; then \
-		python3 -c "import ast; ast.parse(open('scripts/dashboard.py', encoding='utf-8').read())" && printf '[OK] python3 ast check scripts/dashboard.py\n'; \
+		for pyf in scripts/dashboard.py scripts/telemetry.py scripts/tui.py; do \
+			python3 -c "import ast,sys; ast.parse(open(sys.argv[1], encoding='utf-8').read())" "$$pyf" && printf '[OK] python3 ast check %s\n' "$$pyf"; \
+		done; \
 	fi
 
 test: lint
 	@sh tests/test-config.sh
 	@sh tests/test-installer.sh
 	@sh tests/test-rendering.sh
+	@python3 -m unittest tests/test-tui.py
 
 preview:
-	@./bin/kalifastfetch --static
+	@./bin/fastfetch --static
 
 preview-animate:
-	@./bin/kalifastfetch --animate
+	@./bin/fastfetch
 
 check:
-	@./bin/kalifastfetch --check
+	@./bin/fastfetch --check
 
 install:
 	@./install.sh

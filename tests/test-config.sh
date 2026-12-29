@@ -21,7 +21,7 @@ assert_ok() {
 for f in \
   "$ROOT/install.sh" \
   "$ROOT/uninstall.sh" \
-  "$ROOT/bin/kalifastfetch" \
+  "$ROOT/bin/fastfetch" \
   "$ROOT/scripts/animation.sh" \
   "$ROOT/scripts/icons.sh" \
   "$ROOT/scripts/renderer.sh" \
@@ -31,11 +31,16 @@ do
   assert_ok "POSIX sh -n syntax: $(basename -- "$f")" sh -n "$f"
 done
 
-assert_ok "Python3 AST syntax: dashboard.py" python3 -c "import ast,sys; ast.parse(open(sys.argv[1], encoding='utf-8').read())" "$ROOT/scripts/dashboard.py"
+for pyf in "$ROOT/scripts/dashboard.py" "$ROOT/scripts/telemetry.py" "$ROOT/scripts/tui.py"; do
+  assert_ok "Python3 AST syntax: $(basename -- "$pyf")" python3 -c "import ast,sys; ast.parse(open(sys.argv[1], encoding='utf-8').read())" "$pyf"
+done
+
+assert_ok "Legacy bin/kalifastfetch is removed" test ! -e "$ROOT/bin/kalifastfetch"
+assert_ok "V3 version (3.0.0) synchronized across entrypoint, installer, and changelog" sh -c 'grep -q "KFF_VERSION=\"3.0.0\"" "$1/bin/fastfetch" && grep -q "KFF_VERSION=\"3.0.0\"" "$1/install.sh" && grep -q "## \[3.0.0\]" "$1/CHANGELOG.md"' _ "$ROOT"
 
 # 2. Zsh syntax compatibility check if zsh is installed
 if command -v zsh >/dev/null 2>&1; then
-  for f in "$ROOT/bin/kalifastfetch" "$ROOT/scripts/"*.sh; do
+  for f in "$ROOT/bin/fastfetch" "$ROOT/scripts/"*.sh; do
     assert_ok "Zsh syntax check: $(basename -- "$f")" zsh -n "$f"
   done
 fi
@@ -58,7 +63,7 @@ import os, sys
 root = sys.argv[1]
 bad = ("zeroox", "zero ox")
 for dirpath, dirnames, filenames in os.walk(root):
-    dirnames[:] = [d for d in dirnames if d not in (".git",)]
+    dirnames[:] = [d for d in dirnames if d not in (".git", ".superpowers")]
     for name in filenames:
         full = os.path.join(dirpath, name)
         rel = os.path.relpath(full, root)

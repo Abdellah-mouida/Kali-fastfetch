@@ -5,84 +5,51 @@
 ██╔═██╗    ██╔══██║   ██║        ██║
 ██║  ██╗   ██║  ██║   ███████╗   ██║
 ╚═╝  ╚═╝   ╚═╝  ╚═╝   ╚══════╝   ╚═╝
-          F A S T F E T C H
+       F A S T F E T C H   V 3
 ```
 
-# KaliFastfetch
+# Kali Fastfetch V3
 
-A polished, animated **Kali Linux Fastfetch** customization suite combining the high-resolution Braille Kali dragon artwork, a multi-stage startup animation engine, and an **Ultimate Hacker Mode** system intelligence dashboard powered by live Fastfetch telemetry and Nerd Font iconography.
+A full-screen, continuously animated **Kali Linux Fastfetch V3 (`3.0.0`)** cybersecurity workstation interface launched directly via the single user-facing command **`fastfetch`**.
 
 ---
 
 ## Features
 
-- **Exact High-Detail Braille Kali Dragon**: Preserves the full 88×33 UTF-8 Braille dragon (`assets/kali-dragon.txt`) with an auto-selected 53×20 Braille compact variant (`assets/kali-dragon-compact.txt`) for smaller terminal windows, vertically anchored to a structural spine that connects logo and telemetry into one unified console.
-- **Unified Kali Cybersecurity Console (`scripts/dashboard.py`)**: Organizes live Fastfetch telemetry and real sysfs/procfs network probes into four breathable, column-aligned sections with one fixed separator column (`│`), top/bottom blank terminal padding, and radial + segmented diamond resource gauges (`◑ ◆◆◆◆◆◇◇◇◇◇`):
-  - `[01] 󰣇 SYSTEM` — OS/architecture, kernel, uptime + host model, DE/WM + protocol, shell
-  - `[02] 󰻠 HARDWARE` — CPU (`ACTIVE`) + real per-core CPU Load meter, GPU (`ACTIVE`), Memory, Swap, Storage (`ext4`), and Power/Battery meters
-  - `[03] 󰖟 NETWORK` — Active interface (`ONLINE` / `OFFLINE`), privacy-safe IP Address (`IP REDACTED (--show-ip)` by default), and real Wi-Fi signal/wired link speed
-  - `[04] 󰆍 ENVIRONMENT` — Terminal + display resolution/Hz, GTK & icon theme, installed packages, and detected toolchain (`python`, `go`, `rust`, `node`, `gcc`, `git`, `docker`, `nmap`, `msf`)
-- **Deep Violet → Indigo → Midnight Blue → Electric Blue → Cyan Identity**: Rich dark-to-luminous 6-stop ANSI 24-bit gradient across the Kali dragon (`#3B1578 → #5B21B6 → #312E81 → #1D409E → #367BF5 → #00D7FF`), paired with bright electric-blue/violet/magenta/crimson section headings, crisp white/light-gray telemetry values, and clean 256-color and 16-color fallbacks.
-- **Adaptive Nerd Font Icon System (`scripts/icons.sh`)**: Automatically detects Nerd Fonts via `fc-list` and falls back cleanly to 1-cell geometric Unicode (`◈ ▣ ◆ ◎ ▸ ▤ ◇ ▥ ◫ ⇄ ⏻`) or pure ASCII (`[U] [H] [O]`) without breaking box alignment.
-- **Multi-Stage Startup Animation**: Sweeping truecolor `K A L I` wordmark reveal, dynamic `[BOOT]` / `[OK]` checks, progressive dragon matrix reveal, and vertical cyber scan beam with clean `Ctrl+C` cleanup.
-- **Responsive Layout Engine**: Adapts cleanly across 1600×900 displays, 80-column terminals, and narrow panes (`full`, `compact`, `top`, `minimal`).
-- **Safe XDG Installer & Uninstaller**: Zero-root user installation, manifest-tracked backups, automatic restoration on uninstall, and Zsh/Bash compatibility.
+- **Single `fastfetch` Entrypoint (`bin/fastfetch`)**: Typing `fastfetch` launches the full-screen V3 animated dashboard by default on interactive TTYs. The original compiled Fastfetch binary is isolated privately inside `~/.local/share/kalifastfetch/libexec/fastfetch` (never on `PATH`) for genuine system telemetry and transparent pass-through of native queries (`fastfetch -s OS --format json`).
+- **Pre-Launch Exit Notice**: Displays a brief, abortable `KALI FASTFETCH V3` notice before entering the alternate screen (`Press Q at any time to quit and return to your terminal.`).
+- **Full-Screen 3-Pane Cybersecurity Workstation (`scripts/tui.py`)**:
+  - **Left — Kali Identity**: Animated 88×33 (or compact 53×20) UTF-8 Braille dragon with a Deep Violet → Dark Purple → Dark Indigo → Midnight Blue → Electric Blue → Cyan depth gradient (`#3B1578 → #5B21B6 → #312E81 → #1D409E → #367BF5 → #00D7FF`) and smooth vertical energy pulse.
+  - **Center — Cyber Operations**: Animated local bus/interface topology with moving data packets, live `/proc` sparklines (CPU, RAM, RX/TX throughput), scrolling hex/matrix streams, and rotating diagnostic telemetry.
+  - **Right — Live System Intelligence**: Four structured sections (`[01] SYSTEM`, `[02] HARDWARE`, `[03] NETWORK`, `[04] ENVIRONMENT`) with one fixed separator column (`│`) and radial + diamond resource gauges (`◑ ◆◆◆◆◆◇◇◇◇◇`).
+- **Discreet Controls & Context-Sensitive Navigation**:
+  - Ultra-subtle dim bottom status hint (`q quit · n normal · space pause · h help`).
+  - Instant single-key controls (no Enter required): `Q` quit & restore terminal, `N` Normal View (static layout), `A` Animated View, `Space` pause/resume, `R` refresh telemetry, `H` / `Esc` toggle complete Help overlay.
+- **Line-Diffed Alternate Screen Engine**: Low-CPU, flicker-free differential updates, `SIGWINCH` resize adaptation across wide/medium/narrow/ultra-narrow viewports, non-blocking `/proc` + async Fastfetch JSON store (`scripts/telemetry.py`), and automatic fallback to static output in pipes, `TERM=dumb`, or `NO_COLOR=1`.
 
 ---
 
-## Animated vs Static Usage
+## Display Modes & Usage
 
 | Mode | Command | Behavior |
 |---|---|---|
-| **Static (Default)** | `kalifastfetch` or `kalifastfetch --static` | Instant gradient Kali dragon + Hacker Mode dashboard. Recommended for `.zshrc` / `.bashrc`. |
-| **Animated** | `kalifastfetch --animate` | Plays wordmark sweep, `[BOOT]`/`[OK]` diagnostics, dragon reveal, and scanline beam before transitioning into the dashboard. |
-| **Logo Only** | `kalifastfetch --logo` | Renders the gradient Kali dragon and spaced `K A L I` wordmark. |
-| **Dashboard Only** | `kalifastfetch --info` | Renders the four-section cybersecurity console without the dragon logo. |
-| **Raw Fastfetch** | `kalifastfetch --raw-fastfetch` | Uses `fastfetch --config` directly without the modular Python dashboard renderer. |
+| **V3 Animated TUI (Default)** | `fastfetch` or `fastfetch --animate` | Shows brief `Q`-abortable pre-launch notice, creative boot sequence, and full-screen animated 3-pane workstation. |
+| **Static Dashboard** | `fastfetch --static` (`-s`) | Instant gradient Kali dragon + static V3 dashboard (also automatic for pipes, `TERM=dumb`, `NO_COLOR=1`). |
+| **Logo Only** | `fastfetch --logo` (`-l`) | Renders the gradient Kali dragon and spaced `K A L I` wordmark. |
+| **Dashboard Only** | `fastfetch --info` (`-i`) | Renders the static four-section cybersecurity console without the dragon logo. |
+| **Raw Fastfetch** | `fastfetch --raw-fastfetch` | Renders using `libexec/fastfetch --config` directly. |
+| **Native Pass-Through** | `fastfetch -s OS --format json` | Forwards native Fastfetch flags straight to the private `libexec/fastfetch` binary. |
 
-> **Note:** Non-interactive pipes, `TERM=dumb`, and `NO_COLOR=1` automatically fall back to clean static output (`TERM=dumb` switches automatically to pure ASCII borders and `[U]`/`[C]`/`[M]` tags).
+### Interactive TUI Shortcuts
 
----
-
-## Illustrative Dashboard Preview
-
-Hacker Mode dashboard (`kalifastfetch --info`, values collected dynamically by Fastfetch):
-
-```text
-
-   󰀄 <user>@<host>  │  LOCAL / INTERACTIVE                   ● AUTHENTICATED
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-   [01] 󰣇 SYSTEM ───────────────────────────────────────────────────────────
-   󰣇  OS          │ Kali GNU/Linux Rolling (x86_64)
-   󰒋  Kernel      │ Linux 7.2.15+kali-amd64
-   󰥔  Uptime      │ 2d 1h 52m · <device model>
-   󰇄  Desktop     │ GNOME 50.5 / Mutter (Wayland)
-   󰆍  Shell       │ zsh
-
-   [02] 󰻠 HARDWARE ─────────────────────────────────────────────────────────
-   󰻠  CPU         │ <processor>                                       ACTIVE
-   󰻠  CPU Load    │ ◔ ◆◆◆◇◇◇◇◇◇◇   30%
-   󰢮  GPU         │ <graphics adapter>                                ACTIVE
-   󰍛  Memory      │ ● ◆◆◆◆◆◆◆◆◈◇   85% · <used> / <total>
-   󰍛  Swap        │ ◔ ◆◆◆◈◇◇◇◇◇◇   35% · <used> / <total>
-   󰋊  Storage     │ ◑ ◆◆◆◆◆◈◇◇◇◇   55% · <used> / <total> · ext4
-   󰁹  Power       │ ● ◆◆◆◆◆◆◆◆◆◆  100% · AC Connected
-
-   [03] 󰖟 NETWORK ──────────────────────────────────────────────────────────
-   󰖟  Interface   │ wlan0 · ONLINE
-   󰩟  IP Address  │ IP REDACTED (--show-ip)
-   󰤨  Wi-Fi       │ CONNECTED · 81% (-53 dBm)
-
-   [04] 󰆍 ENVIRONMENT ──────────────────────────────────────────────────────
-   󰆍  Terminal    │ xterm-256color · 1600x900 @ 60Hz
-   󰏘  Theme       │ adw-gtk3-blue-dark · Flat-Remix-Blue-Dark
-   󰏖  Packages    │ 3410 installed
-   󰆍  Toolchain   │ python 3.14 · go · rust · node · gcc · git
-
-   ━━ ◆ ◆ ◆ ◆ ◆ ◆ ◆ ◆ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ KALI // WORKSTATION ━━
-
-```
+| Key | Action |
+|---|---|
+| `Q` / `Ctrl+C` | Quit immediately from pre-launch notice, boot sequence, TUI, or Normal View and restore terminal |
+| `N` | Switch to **Normal View** (static V3 layout inside session; `Up`/`Down`/`j`/`k`/`PgUp`/`PgDn` to scroll) |
+| `A` | Return to **Animated View** |
+| `Space` | Pause / resume live animations |
+| `R` | Refresh Fastfetch & `/proc` telemetry immediately |
+| `H` / `Esc` | Toggle / dismiss floating Help overlay |
 
 ---
 
@@ -91,26 +58,24 @@ Hacker Mode dashboard (`kalifastfetch --info`, values collected dynamically by F
 ### Prerequisites
 
 - **OS**: Kali Linux (primary) or modern Linux (Debian, Ubuntu, Arch, Fedora, openSUSE, Alpine).
-- **Required**: [`fastfetch`](https://github.com/fastfetch-cli/fastfetch) (`2.x+` recommended).
-- **Recommended**: `python3` (for the Hacker Mode dashboard renderer and smooth truecolor animations; falls back cleanly to Fastfetch native config + POSIX `sh`/`awk` if absent) and a **Nerd Font** (falls back cleanly to Unicode/ASCII).
-- **Terminal**: Tested on GNOME Terminal (including 1600×900) and 80-column terminals.
+- **Required**: [`fastfetch`](https://github.com/fastfetch-cli/fastfetch) (`2.x+` recommended) and `python3` (for the V3 full-screen TUI; static native fallback works without `python3`).
+- **Recommended**: A **Nerd Font** (falls back cleanly to geometric Unicode or pure ASCII).
 
 ```zsh
-sudo apt update && sudo apt install -y fastfetch
+sudo apt update && sudo apt install -y fastfetch python3
 git clone https://github.com/Abdellah-mouida/Kali-fastfetch.git
 cd Kali-fastfetch
 chmod +x install.sh
-./install.sh
+./install.sh --add-path
 ```
 
-Useful installer options:
+Restart your shell (or `export PATH="$HOME/.local/bin:$PATH"`) and run:
 
 ```zsh
-./install.sh --install-deps   # Install fastfetch if missing
-./install.sh --add-path       # Idempotently add ~/.local/bin to ~/.zshrc or ~/.bashrc
+fastfetch
 ```
 
-See [docs/INSTALLATION.md](docs/INSTALLATION.md) for XDG paths and backups.
+See [docs/INSTALLATION.md](docs/INSTALLATION.md) for XDG paths, `libexec` isolation, backups, and V2→V3 upgrades.
 
 ---
 
@@ -120,20 +85,20 @@ See [docs/INSTALLATION.md](docs/INSTALLATION.md) for XDG paths and backups.
 ./uninstall.sh
 ```
 
-Removes only KaliFastfetch-owned files, preserves `~/.config/fastfetch/backups/`, avoids deleting unrelated Fastfetch configs, and restores your previous Fastfetch config when a backup exists.
+Removes `~/.local/bin/fastfetch`, `~/.local/share/kalifastfetch` (including private `libexec/fastfetch`), and any legacy `kalifastfetch` binary, while preserving `~/.config/fastfetch/backups/` and restoring your original `~/.config/fastfetch/config.jsonc` when a backup exists.
 
 ---
 
 ## Commands & Options
 
 ```text
-kalifastfetch [OPTIONS]
+fastfetch [OPTIONS]
 
 Display Modes:
-  -a, --animate            Play startup animation sequence, then show dashboard
-  -s, --static             Show dashboard immediately without animation (default)
+  -a, --animate            Launch full-screen animated V3 dashboard (TTY default)
+  -s, --static             Show static V3 dashboard without entering TUI
   -l, --logo               Render only the Kali dragon and wordmark
-  -i, --info               Render only the Hacker Mode information dashboard
+  -i, --info               Render only the static system intelligence dashboard
   -c, --compact            Use compact layout and compact Braille dragon
 
 Appearance & Dashboard:
@@ -144,13 +109,13 @@ Appearance & Dashboard:
       --icons <mode>       Icon set: auto | nerd | unicode | ascii
       --show-ip            Include active local IP address (hidden by default)
       --raw-fastfetch      Bypass dashboard renderer and use raw Fastfetch output
-      --no-boot            Skip boot diagnostics during --animate
-      --no-scan            Skip cyber scan beam during --animate
+      --no-boot            Skip boot diagnostics sequence
+      --no-scan            Skip cyber scan beam sequence
       --no-color           Disable ANSI color output
 
-Diagnostics:
+Diagnostics & Info:
       --check              Inspect terminal, icons, assets, and dependencies
-  -v, --version            Show version information
+  -v, --version            Show version information (Kali Fastfetch V3 (3.0.0))
   -h, --help               Show this help message
 ```
 
@@ -167,25 +132,27 @@ Kali-fastfetch/
 ├── install.sh
 ├── uninstall.sh
 ├── bin/
-│   └── kalifastfetch              # Main POSIX CLI entrypoint
+│   └── fastfetch                  # Sole POSIX CLI entrypoint (replaces kalifastfetch)
 ├── assets/
 │   ├── kali-dragon.txt            # Exact 88x33 UTF-8 Braille Kali dragon
 │   ├── kali-dragon-compact.txt    # 53x20 Braille compact variant
 │   └── kali-wordmark.txt          # Spaced KALI block wordmark
 ├── config/
 │   ├── config.jsonc               # Default Fastfetch configuration
-│   ├── kalifastfetch.conf         # User preferences template
+│   ├── kalifastfetch.conf         # User preferences template (V3 defaults)
 │   └── themes/
-│       ├── kali-cyber.jsonc       # Cyan / Kali blue / violet theme
+│       ├── kali-cyber.jsonc       # Dark violet / electric blue / cyan theme
 │       ├── kali-amoled.jsonc      # High-contrast AMOLED theme
 │       └── kali-compact.jsonc     # Compact terminal theme
 ├── scripts/
 │   ├── icons.sh                   # Nerd Font / Unicode / ASCII capability detector
 │   ├── renderer.sh                # Terminal caps, color fallbacks, gradients
-│   ├── system-info.sh             # Dynamic telemetry collector & runner
-│   ├── dashboard.py               # Modular Hacker Mode dashboard renderer
-│   ├── animation.sh               # Multi-stage startup animation engine
-│   └── startup.sh                 # Startup mode orchestrator
+│   ├── system-info.sh             # libexec binary resolver & telemetry runner
+│   ├── telemetry.py               # Non-blocking /proc probes & Fastfetch JSON cache
+│   ├── dashboard.py               # Static V3 console & Normal View renderer
+│   ├── tui.py                     # Full-screen animated V3 workstation TUI
+│   ├── animation.sh               # Startup sequence fallback
+│   └── startup.sh                 # Mode orchestrator
 ├── docs/
 │   ├── INSTALLATION.md
 │   ├── ANIMATIONS.md
@@ -193,16 +160,9 @@ Kali-fastfetch/
 └── tests/
     ├── test-config.sh
     ├── test-installer.sh
-    └── test-rendering.sh
+    ├── test-rendering.sh
+    └── test-tui.py
 ```
-
----
-
-## Troubleshooting
-
-- **Missing icons / boxes (`□`) in terminal**: Ensure a Nerd Font (such as `CaskaydiaCove Nerd Font`, `FiraCode Nerd Font`, or `JetBrainsMono Nerd Font`) is selected in your terminal profile, or switch to clean geometric symbols with `kalifastfetch --icons unicode` (or `KFF_ICONS="unicode"` in `~/.config/kalifastfetch/config.conf`).
-- **Need to show local IP in `[03] NETWORK`**: Pass `--show-ip` or set `KFF_SHOW_IP=true` in `config.conf` (hidden by default for privacy).
-- **`kalifastfetch: command not found`**: Add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`, or run `./install.sh --add-path`.
 
 ---
 
@@ -210,7 +170,7 @@ Kali-fastfetch/
 
 ```zsh
 make lint   # Run POSIX sh -n and Python AST checks
-make test   # Run config, installer, and rendering test suites
+make test   # Run config, installer, rendering, and V3 TUI unit/PTY test suites
 ```
 
 ---
