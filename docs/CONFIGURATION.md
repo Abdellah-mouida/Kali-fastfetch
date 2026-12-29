@@ -47,18 +47,20 @@ When `KFF_ICONS="auto"`:
 
 ---
 
-## Color Palette
+## Color Palette & Gauges
 
 | Role | Hex | Usage |
 |---|---|---|
-| Crimson Red | `#E11D48` | Gradient origin, section indices `[01]..[04]`, CPU/OS accents |
-| Magenta | `#D946EF` | Spectrum transition, section glyph highlights |
-| Violet | `#8B5CF6` | Mid-spectrum gradient, hostname, divider & separator accents |
-| Kali Electric Blue | `#367BF5` | Section header spectrum, memory/swap accents, structural spine |
-| Bright Cyan | `#00D7FF` | Spectrum destination, username, network/toolchain highlights |
+| Deep Violet / Dark Purple | `#3B1578` / `#5B21B6` | Primary dragon logo depth & upper shadow gradient |
+| Dark Indigo / Midnight Blue | `#312E81` / `#1D409E` | Mid-logo body & subtle decorative frame accents |
+| Electric Blue | `#367BF5` | Lower dragon highlights, separator spine, shiny headings |
+| Bright Cyan | `#00D7FF` | Subtle logo edge highlights, username, network & toolchain highlights |
+| Vivid Violet / Magenta / Crimson | `#8B5CF6` / `#D946EF` / `#E11D48` | Section indices, luminous section headers, targeted status accents |
 | White / Light Gray | `#F0F6FF` / `#B8C6DA` | Primary readable values & secondary hardware/theme details |
-| Muted Gray / Dim | `#7A8DA6` / `#3A465C` | Field labels, inactive meter track, horizontal rules |
+| Muted Slate / Dim | `#7C8FA8` / `#3A4A6C` | Field labels, inactive diamond gauge track, horizontal rules |
 | Semantic Status | `#32D583` / `#FFB547` / `#FF5A70` | Healthy (`ONLINE`/`ACTIVE`/`AUTHENTICATED`), warnings, critical usage |
+
+Resource meters combine a radial dial (`○ ◔ ◑ ◕ ●`, ASCII `( ) (.) (o) (*)`) with a 10-cell diamond gauge (`◆ ◈ ◇`, ASCII `# .`) and resource-specific thresholds (CPU load, Memory/Swap pressure, Storage usage, and inverted Power/Battery capacity). Every layout preserves one empty line above the first visible element and one empty line below the last visible element.
 
 ---
 

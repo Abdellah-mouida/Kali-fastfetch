@@ -17,12 +17,12 @@ A polished, animated **Kali Linux Fastfetch** customization suite combining the 
 ## Features
 
 - **Exact High-Detail Braille Kali Dragon**: Preserves the full 88×33 UTF-8 Braille dragon (`assets/kali-dragon.txt`) with an auto-selected 53×20 Braille compact variant (`assets/kali-dragon-compact.txt`) for smaller terminal windows, vertically anchored to a structural spine that connects logo and telemetry into one unified console.
-- **Unified Kali Cybersecurity Console (`scripts/dashboard.py`)**: Organizes live Fastfetch telemetry and real sysfs/procfs network probes into four breathable, column-aligned sections with a single global separator column (`│`) and truecolor gradient resource meters (`▕█████░░░░░▏`):
+- **Unified Kali Cybersecurity Console (`scripts/dashboard.py`)**: Organizes live Fastfetch telemetry and real sysfs/procfs network probes into four breathable, column-aligned sections with one fixed separator column (`│`), top/bottom blank terminal padding, and radial + segmented diamond resource gauges (`◑ ◆◆◆◆◆◇◇◇◇◇`):
   - `[01] 󰣇 SYSTEM` — OS/architecture, kernel, uptime + host model, DE/WM + protocol, shell
   - `[02] 󰻠 HARDWARE` — CPU (`ACTIVE`) + real per-core CPU Load meter, GPU (`ACTIVE`), Memory, Swap, Storage (`ext4`), and Power/Battery meters
   - `[03] 󰖟 NETWORK` — Active interface (`ONLINE` / `OFFLINE`), privacy-safe IP Address (`IP REDACTED (--show-ip)` by default), and real Wi-Fi signal/wired link speed
   - `[04] 󰆍 ENVIRONMENT` — Terminal + display resolution/Hz, GTK & icon theme, installed packages, and detected toolchain (`python`, `go`, `rust`, `node`, `gcc`, `git`, `docker`, `nmap`, `msf`)
-- **Crimson → Magenta → Violet → Electric Blue → Cyan Identity**: Cohesive 5-stop ANSI 24-bit gradient progression across the Kali dragon, structural spine, section headers, and telemetry meters, with clean 256-color and 16-color fallbacks.
+- **Deep Violet → Indigo → Midnight Blue → Electric Blue → Cyan Identity**: Rich dark-to-luminous 6-stop ANSI 24-bit gradient across the Kali dragon (`#3B1578 → #5B21B6 → #312E81 → #1D409E → #367BF5 → #00D7FF`), paired with bright electric-blue/violet/magenta/crimson section headings, crisp white/light-gray telemetry values, and clean 256-color and 16-color fallbacks.
 - **Adaptive Nerd Font Icon System (`scripts/icons.sh`)**: Automatically detects Nerd Fonts via `fc-list` and falls back cleanly to 1-cell geometric Unicode (`◈ ▣ ◆ ◎ ▸ ▤ ◇ ▥ ◫ ⇄ ⏻`) or pure ASCII (`[U] [H] [O]`) without breaking box alignment.
 - **Multi-Stage Startup Animation**: Sweeping truecolor `K A L I` wordmark reveal, dynamic `[BOOT]` / `[OK]` checks, progressive dragon matrix reveal, and vertical cyber scan beam with clean `Ctrl+C` cleanup.
 - **Responsive Layout Engine**: Adapts cleanly across 1600×900 displays, 80-column terminals, and narrow panes (`full`, `compact`, `top`, `minimal`).
@@ -49,37 +49,39 @@ A polished, animated **Kali Linux Fastfetch** customization suite combining the 
 Hacker Mode dashboard (`kalifastfetch --info`, values collected dynamically by Fastfetch):
 
 ```text
-󰀄 <user>@<host>  │  LOCAL / INTERACTIVE                      ● AUTHENTICATED
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-[01] 󰣇 SYSTEM ──────────────────────────────────────────────────────────────
-  󰣇  OS          │ Kali GNU/Linux Rolling (x86_64)
-  󰒋  Kernel      │ Linux 7.2.15+kali-amd64
-  󰥔  Uptime      │ 2d 1h 52m · <device model>
-  󰇄  DE / WM     │ GNOME 50.5 / Mutter (Wayland)
-  󰆍  Shell       │ zsh
+   󰀄 <user>@<host>  │  LOCAL / INTERACTIVE                   ● AUTHENTICATED
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-[02] 󰻠 HARDWARE ────────────────────────────────────────────────────────────
-  󰻠  CPU         │ <processor>                                        ACTIVE
-  󰻠  CPU Load    │ ▕████░░░░░░░░░░▏  30%
-  󰢮  GPU         │ <graphics adapter>                                 ACTIVE
-  󰍛  Memory      │ ▕████████████░░▏  85% · <used> / <total>
-  󰍛  Swap        │ ▕█████░░░░░░░░░▏  35% · <used> / <total>
-  󰋊  Storage     │ ▕████████░░░░░░▏  55% · <used> / <total> · ext4
-  󰁹  Power       │ ▕██████████████▏ 100% · AC Connected
+   [01] 󰣇 SYSTEM ───────────────────────────────────────────────────────────
+   󰣇  OS          │ Kali GNU/Linux Rolling (x86_64)
+   󰒋  Kernel      │ Linux 7.2.15+kali-amd64
+   󰥔  Uptime      │ 2d 1h 52m · <device model>
+   󰇄  Desktop     │ GNOME 50.5 / Mutter (Wayland)
+   󰆍  Shell       │ zsh
 
-[03] 󰖟 NETWORK ─────────────────────────────────────────────────────────────
-  󰖟  Interface   │ wlan0 · ONLINE
-  󰩟  IP Address  │ IP REDACTED (--show-ip)
-  󰤨  Wi-Fi       │ CONNECTED · 81% (-53 dBm)
+   [02] 󰻠 HARDWARE ─────────────────────────────────────────────────────────
+   󰻠  CPU         │ <processor>                                       ACTIVE
+   󰻠  CPU Load    │ ◔ ◆◆◆◇◇◇◇◇◇◇   30%
+   󰢮  GPU         │ <graphics adapter>                                ACTIVE
+   󰍛  Memory      │ ● ◆◆◆◆◆◆◆◆◈◇   85% · <used> / <total>
+   󰍛  Swap        │ ◔ ◆◆◆◈◇◇◇◇◇◇   35% · <used> / <total>
+   󰋊  Storage     │ ◑ ◆◆◆◆◆◈◇◇◇◇   55% · <used> / <total> · ext4
+   󰁹  Power       │ ● ◆◆◆◆◆◆◆◆◆◆  100% · AC Connected
 
-[04] 󰆍 ENVIRONMENT ─────────────────────────────────────────────────────────
-  󰆍  Terminal    │ xterm-256color · 1600x900 @ 60Hz
-  󰏘  Theme       │ adw-gtk3-blue-dark · Flat-Remix-Blue-Dark
-  󰏖  Packages    │ 3410 installed
-  󰆍  Toolchain   │ python 3.14 · go · rust · node · gcc · git
+   [03] 󰖟 NETWORK ──────────────────────────────────────────────────────────
+   󰖟  Interface   │ wlan0 · ONLINE
+   󰩟  IP Address  │ IP REDACTED (--show-ip)
+   󰤨  Wi-Fi       │ CONNECTED · 81% (-53 dBm)
 
-━━ ●  ●  ●  ●  ●  ●  ●  ● ━━━━━━━━━━━━━━━━━━━━━━━━━━━ KALI // WORKSTATION ━━
+   [04] 󰆍 ENVIRONMENT ──────────────────────────────────────────────────────
+   󰆍  Terminal    │ xterm-256color · 1600x900 @ 60Hz
+   󰏘  Theme       │ adw-gtk3-blue-dark · Flat-Remix-Blue-Dark
+   󰏖  Packages    │ 3410 installed
+   󰆍  Toolchain   │ python 3.14 · go · rust · node · gcc · git
+
+   ━━ ◆ ◆ ◆ ◆ ◆ ◆ ◆ ◆ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ KALI // WORKSTATION ━━
+
 ```
 
 ---
