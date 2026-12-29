@@ -45,9 +45,9 @@ assert_ok "NO_COLOR=1 --static emits zero SGR color codes" python3 -c "import re
 TERM=dumb "$CLI" --animate > "$TMP_BASE/dumb.out"
 assert_ok "TERM=dumb falls back to static ASCII console" sh -c 'grep -q "\[01\] SYSTEM" "$1" && grep -q "\[04\] ENVIRONMENT" "$1" && grep -q "KALI // WORKSTATION" "$1"' _ "$TMP_BASE/dumb.out"
 
-# 3. Unified 4-section Cybersecurity Console, vertical spacing, global separator column, and privacy default
+# 3. Unified 4-section Cybersecurity Console, vertical padding, global separator column, and privacy default
 "$CLI" --info --no-color > "$TMP_BASE/info.out"
-assert_ok "Console contains all 4 numbered sections with breathing gaps" python3 - "$TMP_BASE/info.out" <<'EOF'
+assert_ok "Console contains top/bottom blank padding and all 4 numbered sections with breathing gaps" python3 - "$TMP_BASE/info.out" <<'EOF'
 import sys
 txt = open(sys.argv[1], "r", encoding="utf-8").read()
 for marker in (
@@ -59,6 +59,8 @@ for marker in (
 ):
     assert marker in txt, f"Missing console marker: {marker}"
 lines = txt.splitlines()
+assert lines[0] == "", f"Expected empty top padding line, got {lines[0]!r}"
+assert lines[-1] == "", f"Expected empty bottom padding line, got {lines[-1]!r}"
 for sec in ("[01]", "[02]", "[03]", "[04]"):
     idx = next(i for i, ln in enumerate(lines) if sec in ln)
     assert idx > 0 and not lines[idx - 1].strip(), f"Expected blank spacing line before {sec}"
@@ -66,16 +68,21 @@ EOF
 
 assert_ok "Privacy default redacts local IP address" grep -q "IP REDACTED" "$TMP_BASE/info.out"
 
-# 4. Icon modes & fallbacks (nerd, unicode, ascii) + global separator column + aligned meter bars + 80-col safety
+# 4. Icon modes & fallbacks (nerd, unicode, ascii) + global separator column + aligned radial/diamond meters + 80-col safety
 for mode in nerd unicode ascii; do
   TERM=xterm-256color COLUMNS=80 LINES=40 "$CLI" --info --icons "$mode" --no-color > "$TMP_BASE/box-$mode.out"
-  assert_ok "Icon mode '$mode' aligns section rules, global separator column, and meter bars <= 80 cols" python3 - "$TMP_BASE/box-$mode.out" "$mode" <<'EOF'
-import sys
-lines = [ln.rstrip("\n") for ln in open(sys.argv[1], "r", encoding="utf-8") if ln.strip()]
+  assert_ok "Icon mode '$mode' aligns section rules, global separator column, and geometric meters <= 80 cols" python3 - "$TMP_BASE/box-$mode.out" "$mode" <<'EOF'
+import re, sys
+raw_lines = [ln.rstrip("\n") for ln in open(sys.argv[1], "r", encoding="utf-8")]
+assert raw_lines[0] == "" and raw_lines[-1] == "", "Expected top and bottom empty padding lines"
+lines = [ln for ln in raw_lines if ln.strip()]
 mode = sys.argv[2]
 sep_char = "|" if mode == "ascii" else "│"
 
-rule_lines = [ln for ln in lines if ("[01]" in ln or "[02]" in ln or "[03]" in ln or "[04]" in ln or "KALI // WORKSTATION" in ln or "━━━" in ln or "===" in ln)]
+if mode == "ascii":
+    rule_lines = [ln for ln in lines if ("===" in ln or "---" in ln or "KALI // WORKSTATION" in ln)]
+else:
+    rule_lines = [ln for ln in lines if ("[01]" in ln or "[02]" in ln or "[03]" in ln or "[04]" in ln or "KALI // WORKSTATION" in ln or "━━━" in ln)]
 assert len(rule_lines) >= 6, "Expected masthead rule, 4 section headers, and footer"
 widths = {len(ln) for ln in rule_lines}
 assert len(widths) == 1, f"Misaligned console widths: {widths}"
@@ -87,13 +94,15 @@ assert len(kv_lines) >= 12, f"Expected >= 12 key/value rows, got {len(kv_lines)}
 sep_cols = {ln.index(sep_char) for ln in kv_lines}
 assert len(sep_cols) == 1, f"Global separator column misaligned: {sep_cols}"
 
-# Verify all resource meter bars share exact start and end columns
-lb = "[" if mode == "ascii" else "▕"
-rb = "]" if mode == "ascii" else "▏"
-bar_lines = [ln for ln in kv_lines if lb in ln and rb in ln]
-assert len(bar_lines) >= 3, "Expected >= 3 resource meter rows"
-bar_bounds = {(ln.index(lb), ln.index(rb)) for ln in bar_lines}
-assert len(bar_bounds) == 1, f"Meter bar bounds misaligned: {bar_bounds}"
+# Verify all resource meters use aligned geometric gauges (radial dial + diamond/ASCII gauge)
+if mode == "ascii":
+    meter_pat = re.compile(r"\((?: |\*|\.|o)\) [#\.]{10}")
+else:
+    meter_pat = re.compile(r"[○◔◑◕●] [◆◈◇]{10}")
+meter_rows = [ln for ln in kv_lines if meter_pat.search(ln)]
+assert len(meter_rows) >= 3, f"Expected >= 3 geometric meter rows, got {len(meter_rows)}"
+meter_bounds = {(meter_pat.search(ln).start(), meter_pat.search(ln).end()) for ln in meter_rows}
+assert len(meter_bounds) == 1, f"Geometric meter bounds misaligned: {meter_bounds}"
 EOF
 done
 
@@ -101,28 +110,36 @@ assert_ok "Nerd icon mode renders MDI glyphs" sh -c 'grep -q "󰣇" "$1" && grep
 assert_ok "Unicode fallback renders geometric icons" sh -c 'grep -q "◆" "$1" && grep -q "◈" "$1" && grep -q "⇄" "$1"' _ "$TMP_BASE/box-unicode.out"
 assert_ok "ASCII fallback renders ASCII headers and rules" sh -c 'grep -q "\[01\] SYSTEM" "$1" && grep -q "====" "$1"' _ "$TMP_BASE/box-ascii.out"
 
-assert_ok "Truecolor mode emits Crimson-to-Cyan ANSI gradient and resets cleanly" python3 - "$CLI" <<'EOF'
+assert_ok "Truecolor mode emits dark-violet/blue logo spectrum, shiny headings, and clean ANSI reset" python3 - "$CLI" <<'EOF'
 import os, subprocess, sys
 env = os.environ.copy()
 env["TERM"] = "xterm-256color"
 env["COLORTERM"] = "truecolor"
+env["COLUMNS"] = "160"
+env["LINES"] = "44"
 env.pop("NO_COLOR", None)
-out = subprocess.check_output([sys.argv[1], "--info", "--icons", "nerd"], env=env, text=True)
-assert "\x1b[38;2;225;29;72m" in out or "\x1b[1;38;2;225;29;72m" in out, "Missing Crimson accent"
-assert "\x1b[38;2;139;92;246m" in out or "\x1b[1;38;2;139;92;246m" in out, "Missing Violet accent"
-assert "\x1b[38;2;0;215;255m" in out or "\x1b[1;38;2;0;215;255m" in out, "Missing Cyan accent"
-assert out.rstrip("\n").endswith("\x1b[0m"), "Output did not end with ANSI reset"
+out_static = subprocess.check_output([sys.argv[1], "--static", "--icons", "nerd"], env=env, text=True)
+assert "\x1b[38;2;59;21;120m" in out_static or "\x1b[1;38;2;59;21;120m" in out_static, "Missing deep violet logo stop"
+assert "\x1b[38;2;49;46;129m" in out_static or "\x1b[1;38;2;49;46;129m" in out_static, "Missing dark indigo logo stop"
+assert "\x1b[38;2;54;123;245m" in out_static or "\x1b[1;38;2;54;123;245m" in out_static, "Missing electric blue accent"
+assert "\x1b[38;2;139;92;246m" in out_static or "\x1b[1;38;2;139;92;246m" in out_static, "Missing vivid violet accent"
+assert "\x1b[38;2;0;215;255m" in out_static or "\x1b[1;38;2;0;215;255m" in out_static, "Missing cyan highlight"
+assert out_static.splitlines()[0] == "", "Expected empty top line in static output"
+assert out_static.splitlines()[-1] == "", "Expected empty bottom line in static output"
+assert out_static.rstrip("\n").endswith("\x1b[0m"), "Output did not end with ANSI reset"
 EOF
 
 # 5. Narrow terminal (52 cols) and 160x44 unified side-by-side layout
-assert_ok "Narrow 52-col layout stays within width" python3 - "$CLI" <<'EOF'
+assert_ok "Narrow 52-col layout stays within width and preserves top/bottom padding" python3 - "$CLI" <<'EOF'
 import os, subprocess, sys
 env = os.environ.copy()
 env["TERM"] = "xterm-256color"
 env["COLUMNS"] = "52"
 env["LINES"] = "30"
 out = subprocess.check_output([sys.argv[1], "--static", "--no-color"], env=env, text=True)
-lines = [ln for ln in out.splitlines() if ln.strip()]
+raw_lines = out.splitlines()
+assert raw_lines[0] == "" and raw_lines[-1] == "", "Expected top and bottom empty padding lines"
+lines = [ln for ln in raw_lines if ln.strip()]
 assert lines and max(len(ln) for ln in lines) <= 52, f"Exceeded 52 cols: {max(len(ln) for ln in lines)}"
 EOF
 
@@ -134,6 +151,7 @@ env["COLUMNS"] = "160"
 env["LINES"] = "44"
 out = subprocess.check_output([sys.argv[1], "--static", "--no-color", "--icons", "nerd"], env=env, text=True)
 lines = out.splitlines()
+assert lines[0] == "" and lines[-1] == "", "Expected top and bottom empty padding lines"
 assert max(len(ln) for ln in lines) <= 160, f"Exceeded 160 cols: {max(len(ln) for ln in lines)}"
 spine_cols = set()
 kv_sep_cols = set()

@@ -30,11 +30,13 @@ kff_startup_run() {
         printf 'Error: logo asset not found: %s\n' "$_kff_asset" >&2
         return 1
       fi
+      printf '\n'
       kff_render_gradient_art "$_kff_asset" "$_kff_logo_scheme"
       if [ -r "$_kff_share_dir/assets/kali-wordmark.txt" ]; then
         printf '\n'
         kff_render_wordmark "$_kff_share_dir/assets/kali-wordmark.txt"
       fi
+      printf '\n'
       return 0
       ;;
     info)
