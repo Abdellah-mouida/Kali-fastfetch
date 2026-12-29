@@ -4,10 +4,10 @@
     "type": "file",
     "source": "$HOME/.local/share/kalifastfetch/assets/kali-dragon-compact.txt",
     "color": {
-      "1": "#00D7FF"
+      "1": "#5B21B6"
     },
     "padding": {
-      "top": 0,
+      "top": 1,
       "left": 0,
       "right": 2
     }
@@ -15,25 +15,24 @@
   "display": {
     "separator": " │ ",
     "color": {
-      "keys": "#7A8DA6",
-      "title": "#E11D48",
+      "keys": "#7C8FA8",
+      "title": "#8B5CF6",
       "output": "#F0F6FF",
-      "separator": "#8B5CF6"
+      "separator": "#367BF5"
     },
     "key": {
-      "width": 15,
       "paddingLeft": 1
     },
     "bar": {
       "char": {
-        "elapsed": "█",
-        "total": "░"
+        "elapsed": "◆",
+        "total": "◇"
       },
       "border": {
-        "left": "▕",
-        "right": "▏"
+        "left": "",
+        "right": ""
       },
-      "width": 10
+      "width": 8
     },
     "percent": {
       "type": 3,
@@ -45,52 +44,53 @@
     }
   },
   "modules": [
+    "break",
     {
       "type": "title",
       "color": {
         "user": "#00D7FF",
-        "at": "#7A8DA6",
+        "at": "#7C8FA8",
         "host": "#8B5CF6"
       }
     },
     "separator",
-    { "type": "os", "key": "󰣇  OS" },
-    { "type": "host", "key": "󰌢  Host" },
-    { "type": "kernel", "key": "󰒋  Kernel" },
-    { "type": "uptime", "key": "󰥔  Uptime" },
-    { "type": "packages", "key": "󰏖  Packages" },
-    { "type": "shell", "key": "󰆍  Shell" },
-    { "type": "display", "key": "󰍹  Display" },
-    { "type": "de", "key": "󰇄  DE" },
-    { "type": "wm", "key": "󰒃  WM" },
-    { "type": "theme", "key": "󰏘  Theme" },
-    { "type": "terminal", "key": "󰆍  Terminal" },
-    { "type": "cpu", "key": "󰻠  CPU" },
-    { "type": "gpu", "key": "󰢮  GPU" },
+    { "type": "os",       "key": "󰣇  OS        " },
+    { "type": "host",     "key": "󰌢  Host      " },
+    { "type": "kernel",   "key": "󰒋  Kernel    " },
+    { "type": "uptime",   "key": "󰥔  Uptime    " },
+    { "type": "packages", "key": "󰏖  Packages  " },
+    { "type": "shell",    "key": "󰆍  Shell     " },
+    { "type": "display",  "key": "󰍹  Display   " },
+    { "type": "de",       "key": "󰇄  Desktop   " },
+    { "type": "wm",       "key": "󰒃  WM        " },
+    { "type": "theme",    "key": "󰏘  Theme     " },
+    { "type": "terminal", "key": "󰆍  Terminal  " },
+    { "type": "cpu",      "key": "󰻠  CPU       " },
+    { "type": "gpu",      "key": "󰢮  GPU       " },
     {
       "type": "memory",
-      "key": "󰍛  Memory",
+      "key": "󰍛  Memory    ",
       "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "swap",
-      "key": "󰍛  Swap",
+      "key": "󰍛  Swap      ",
       "percent": { "type": 3, "green": 50, "yellow": 75 }
     },
     {
       "type": "disk",
-      "key": "󰋊  Storage",
+      "key": "󰋊  Storage   ",
       "folders": "/",
-      "percent": { "type": 3, "green": 65, "yellow": 85 }
+      "percent": { "type": 3, "green": 75, "yellow": 90 }
     },
     {
       "type": "battery",
-      "key": "󰁹  Power",
-      "percent": { "type": 3, "green": 50, "yellow": 25 }
+      "key": "󰁹  Power     ",
+      "percent": { "type": 3, "green": 60, "yellow": 25 }
     },
     {
       "type": "localip",
-      "key": "󰖟  Interface",
+      "key": "󰖟  Interface ",
       "defaultRouteOnly": true,
       "showIpv4": true,
       "showIpv6": false,
@@ -99,7 +99,8 @@
     "break",
     {
       "type": "colors",
-      "symbol": "circle"
-    }
+      "symbol": "diamond"
+    },
+    "break"
   ]
 }
