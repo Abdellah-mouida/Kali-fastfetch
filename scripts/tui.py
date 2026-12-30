@@ -36,13 +36,13 @@ from dashboard import (  # noqa: E402
     truncate_plain,
     vis_width,
 )
-from telemetry import TelemetryStore, sparkline  # noqa: E402
+from telemetry import TelemetryStore, format_rate, sparkline  # noqa: E402
 
 PRELAUNCH_TEXT = (
     "\n"
     "KALI FASTFETCH V3\n"
     "\n"
-    "Animated Cybersecurity Dashboard\n"
+    "Real-Time Cybersecurity Workstation Monitor\n"
     "Press Q at any time to quit and return to your terminal.\n"
     "\n"
     "Initializing...\n"
@@ -58,8 +58,8 @@ class TuiState:
     theme: str = "cyber"
     speed: str = "normal"
     show_ip: bool = False
-    mode: str = "animated"  # "animated" | "normal"
-    paused: bool = False
+    mode: str = "normal"  # "normal" (default) | "animated"
+    paused: bool = False  # pauses visual animations only; telemetry continues independently
     show_help: bool = False
     tick: int = 0
     normal_scroll: int = 0
@@ -195,6 +195,85 @@ def _center_text(s: str, width: int) -> str:
     left = (width - vw) // 2
     right = width - vw - left
     return (" " * left) + s + (" " * right)
+
+
+def _merge_live_into_ff(state: TuiState) -> dict:
+    """Overlay latest real-time /proc & /sys telemetry onto Fastfetch JSON snapshot."""
+    ff = dict(state.ff_data)
+    lv = state.live or {}
+    if lv:
+        ff["CPUUsage"] = [lv.get("cpu_pct", 0.0)]
+        if lv.get("mem_tot", 0) > 0:
+            ff["Memory"] = {"used": lv["mem_used"], "total": lv["mem_tot"]}
+        if lv.get("swap_tot", 0) > 0:
+            ff["Swap"] = [{"used": lv["swap_used"], "total": lv["swap_tot"]}]
+        if lv.get("disk_tot", 0) > 0:
+            prev_disk = ff.get("Disk")
+            fs_type = ""
+            if isinstance(prev_disk, list) and prev_disk:
+                fs_type = prev_disk[0].get("filesystem", "")
+            ff["Disk"] = [{
+                "mountpoint": "/",
+                "filesystem": fs_type,
+                "bytes": {
+                    "total": lv["disk_tot"],
+                    "free": lv.get("disk_avail", max(0, lv["disk_tot"] - lv["disk_used"])),
+                },
+            }]
+        if lv.get("bat_cap") is not None:
+            ff["Battery"] = [{"capacity": lv["bat_cap"], "status": [lv.get("bat_status", "Present")]}]
+    return ff
+
+
+def _render_neon_dragon(
+    lines: list[str],
+    tick: int,
+    scheme: str,
+    stylist: Stylist,
+) -> list[str]:
+    """Render Kali dragon at its exact intrinsic width with smooth neon violet/blue glow (no glitch)."""
+    if not lines:
+        return []
+    d_h = len(lines)
+    d_w = max(len(ln) for ln in lines)
+    if stylist.color_mode == "none":
+        return lines
+    if scheme in ("cyan", "blue", "violet", "mono"):
+        col_map = {
+            "cyan": PALETTE["cyan"],
+            "blue": PALETTE["kali_blue"],
+            "violet": PALETTE["violet"],
+            "mono": PALETTE["white"],
+        }
+        return [stylist.paint(ln, col_map[scheme], bold=True) for ln in lines]
+
+    if stylist.color_mode != "truecolor":
+        return colorize_dragon(lines, scheme, stylist)
+
+    pulse_y = (tick * 0.35) % max(1, d_h + 10) - 5
+    out: list[str] = []
+    for dy, raw_ln in enumerate(lines):
+        ty = dy / max(1, d_h - 1)
+        dist = abs(dy - pulse_y)
+        glow = max(0.0, 1.0 - dist / 4.0) * 0.24
+        parts: list[str] = []
+        last_rgb = None
+        for x, ch in enumerate(raw_ln):
+            if ch in (" ", "\u2800"):
+                parts.append(ch)
+                continue
+            tx = x / max(1, d_w - 1)
+            t = max(0.0, min(1.0, ty * 0.78 + tx * 0.22))
+            br, bg, bb = sample_spectrum(t, LOGO_GRADIENT_STOPS)
+            rgb = (lerp(br, 54, glow), lerp(bg, 165, glow), lerp(bb, 255, glow))
+            if rgb != last_rgb:
+                parts.append(stylist.fg(rgb, bold=(t > 0.30 or glow > 0.08)))
+                last_rgb = rgb
+            parts.append(ch)
+        if last_rgb is not None:
+            parts.append(stylist.rst())
+        out.append("".join(parts))
+    return out
 
 
 def _colorize_animated_dragon(
@@ -450,16 +529,7 @@ def render_cyber_ops(
 def render_right_intel(width: int, height: int, state: TuiState, stylist: Stylist) -> list[str]:
     if width <= 0 or height <= 0:
         return []
-    ff = dict(state.ff_data)
-    # Inject freshest live CPU/Memory/Power into ff snapshot for responsive meters
-    if state.live:
-        ff["CPUUsage"] = [state.live.get("cpu_pct", 0.0)]
-        if state.live.get("mem_tot", 0) > 0:
-            ff["Memory"] = {"used": state.live["mem_used"], "total": state.live["mem_tot"]}
-        if state.live.get("swap_tot", 0) > 0:
-            ff["Swap"] = [{"used": state.live["swap_used"], "total": state.live["swap_tot"]}]
-        if state.live.get("bat_cap") is not None and "Battery" not in ff:
-            ff["Battery"] = [{"capacity": state.live["bat_cap"], "status": [state.live.get("bat_status", "Present")]}]
+    ff = _merge_live_into_ff(state)
 
     panel = build_console_panel(ff, max(32, width - 1), stylist, state.show_ip)
     if len(panel) > height:
@@ -477,9 +547,9 @@ def render_footer(cols: int, state: TuiState, stylist: Stylist) -> str:
     dot = "*" if asc else "●"
     clock = time.strftime("%H:%M:%S")
     if state.mode == "normal":
-        st_lbl = "NORMAL VIEW"
-        st_col = PALETTE["kali_blue"]
-        hint_txt = "a animated · r refresh · h help · q quit"
+        st_lbl = "ANIM PAUSED · TELEMETRY LIVE" if state.paused else "MONITORING"
+        st_col = PALETTE["yellow"] if state.paused else PALETTE["green"]
+        hint_txt = "a animated · space pause · r refresh · h help · q quit"
     else:
         st_lbl = "PAUSED" if state.paused else "LIVE"
         st_col = PALETTE["yellow"] if state.paused else PALETTE["green"]
@@ -490,8 +560,8 @@ def render_footer(cols: int, state: TuiState, stylist: Stylist) -> str:
         + stylist.dim("KALI FASTFETCH V3", (92, 88, 148))
         + stylist.dim(f" · {st_lbl} · {clock}", (76, 74, 122))
     )
-    if cols < 64:
-        hint_txt = "q quit · h help"
+    if cols < 72:
+        hint_txt = "a anim · h help · q quit" if state.mode == "normal" else "n norm · h help · q quit"
     hint = stylist.dim(hint_txt + " ", (76, 74, 122))
 
     lw = vis_width(left)
@@ -548,50 +618,331 @@ def overlay_help(base_lines: list[str], cols: int, rows: int, state: TuiState, s
     return out
 
 
-def render_normal_view(cols: int, rows: int, state: TuiState, stylist: Stylist) -> list[str]:
-    body_h = max(1, rows - 1)
-    ff = dict(state.ff_data)
-    panel_w = min(76, max(36, cols - 4))
-    panel = build_console_panel(ff, panel_w, stylist, state.show_ip)
+def _build_normal_intel(panel_w: int, state: TuiState, stylist: Stylist) -> list[str]:
+    """Build real-time Normal View intelligence panel with fixed clock and dedicated subsystem cards."""
+    ic = ICONS[stylist.icon_mode]
+    asc = stylist.ascii_mode
+    hz = "-" if asc else "─"
+    heavy_hz = "=" if asc else "━"
+    vsep_ch = "|" if asc else "│"
 
-    # Render side-by-side when wide enough, otherwise clean centered console
-    content: list[str] = [""]
-    dragon_src = state.dragon_full if (state.dragon_full and cols >= 146 and body_h >= 34) else (state.dragon_compact if cols >= 104 else [])
-    if dragon_src and cols >= 104:
-        dw = max(len(x) for x in dragon_src)
-        avail_p = cols - dw - 6
-        if avail_p >= 44:
-            pw = min(72, avail_p)
-            panel = build_console_panel(ff, pw, stylist, state.show_ip)
-            d_col = colorize_dragon(dragon_src, state.logo_scheme, stylist)
-            d_top = max(0, (len(panel) - len(d_col)) // 2)
-            p_top = max(0, (len(d_col) - len(panel)) // 2)
-            tot_h = max(len(d_col) + d_top, len(panel) + p_top)
-            blank_d = "\u2800" * dw
-            for r in range(tot_h):
-                di, pi = r - d_top, r - p_top
-                ls = d_col[di] if 0 <= di < len(d_col) else blank_d
-                rs = panel[pi] if 0 <= pi < len(panel) else ""
-                if 0 <= pi < len(panel):
-                    sp_rgb = sample_spectrum(pi / max(1, len(panel) - 1), SPINE_STOPS)
-                    sp = stylist.paint("|" if stylist.ascii_mode else "│", sp_rgb)
-                    content.append(_fit_line(f" {ls}  {sp}  {rs}", cols, stylist.ascii_mode))
-                else:
-                    content.append(_fit_line(f" {ls}", cols, stylist.ascii_mode))
+    ff = _merge_live_into_ff(state)
+    lv = state.live or {}
+    lbl_col = PALETTE["muted"]
+    val_col = PALETTE["white"]
+    sec_val_col = PALETTE["light_gray"]
+    rule_col = PALETTE["rule"]
+
+    # Identity + Clock
+    title_res = ff.get("Title", {})
+    user = title_res.get("userName") or os.environ.get("USER", "kali")
+    host_name = title_res.get("hostName") or os.uname().nodename
+    uid = title_res.get("userId", 1000)
+
+    os_res = ff.get("OS", {})
+    os_name = os_res.get("prettyName") or os_res.get("name") or "Kali GNU/Linux"
+    kern_res = ff.get("Kernel", {})
+    kern_rel = kern_res.get("release", os.uname().release)
+    kern_arch = kern_res.get("architecture", os.uname().machine)
+    kern_str = f"{kern_res.get('name', 'Linux')} {kern_rel}".strip()
+    up_ms = (lv.get("uptime_sec", 0) * 1000) if lv.get("uptime_sec") else ff.get("Uptime", {}).get("uptime", 0)
+    up_str = format_uptime(up_ms)
+    sh_res = ff.get("Shell", {})
+    sh_name = sh_res.get("prettyName") or os.path.basename(os.environ.get("SHELL", "sh"))
+    sh_ver = sh_res.get("version", "")
+    sh_str = f"{sh_name} {sh_ver}".strip()
+
+    clock_hms = time.strftime("%H:%M:%S")
+    date_str = time.strftime("%Y-%m-%d")
+
+    # CPU
+    cpu_res = ff.get("CPU", {})
+    cpu_model = (cpu_res.get("cpu") or "CPU").replace("(R)", "").replace("(TM)", "").replace("  ", " ").strip()
+    cores_l = cpu_res.get("cores", {}).get("logical") or os.cpu_count()
+    cpu_pct = float(lv.get("cpu_pct", 0.0))
+    loadavg = lv.get("loadavg", "0.00 0.00 0.00")
+
+    # Memory & Swap
+    mem_used = lv.get("mem_used") or ff.get("Memory", {}).get("used", 0) or 0
+    mem_tot = lv.get("mem_tot") or ff.get("Memory", {}).get("total", 0) or 0
+    mem_pct = (mem_used / mem_tot * 100.0) if mem_tot > 0 else 0.0
+    mem_txt = f"{format_bytes(mem_used)} / {format_bytes(mem_tot)}" if mem_tot > 0 else "N/A"
+
+    swap_used = lv.get("swap_used", 0)
+    swap_tot = lv.get("swap_tot", 0)
+    if swap_tot == 0 and isinstance(ff.get("Swap"), list) and ff["Swap"]:
+        swap_used = sum((s.get("used", 0) or 0) for s in ff["Swap"])
+        swap_tot = sum((s.get("total", 0) or 0) for s in ff["Swap"])
+    swap_pct = (swap_used / swap_tot * 100.0) if swap_tot > 0 else 0.0
+    swap_txt = f"{format_bytes(swap_used)} / {format_bytes(swap_tot)}" if swap_tot > 0 else "Disabled"
+
+    # GPU
+    gpu_list = ff.get("GPU", [])
+    gpu_name = "Integrated / Unknown"
+    if isinstance(gpu_list, list) and gpu_list:
+        g0 = gpu_list[0]
+        gpu_name = " ".join(x for x in [g0.get("vendor", ""), g0.get("name", "")] if x).strip() or "GPU"
+    gpu_util = lv.get("gpu_util_pct")
+    gpu_freq = lv.get("gpu_freq_mhz")
+    gpu_max = lv.get("gpu_max_mhz")
+    gpu_vram_u = lv.get("gpu_vram_used")
+    gpu_vram_t = lv.get("gpu_vram_tot")
+    gpu_temp = lv.get("gpu_temp_c")
+    gpu_parts: list[str] = []
+    if gpu_util is not None:
+        gpu_parts.append(f"Util {gpu_util:.0f}%")
+    if gpu_vram_u is not None and gpu_vram_t:
+        gpu_parts.append(f"VRAM {format_bytes(gpu_vram_u)}/{format_bytes(gpu_vram_t)}")
+    if gpu_freq is not None:
+        gpu_parts.append(f"Clk {gpu_freq}/{gpu_max} MHz" if gpu_max else f"Clk {gpu_freq} MHz")
+    if gpu_temp is not None:
+        gpu_parts.append(f"{gpu_temp:.0f}°C")
+    gpu_telemetry_str = " · ".join(gpu_parts) if gpu_parts else "Driver active (live counters unavailable)"
+
+    # Storage
+    d_used = lv.get("disk_used", 0)
+    d_tot = lv.get("disk_tot", 0)
+    d_avail = lv.get("disk_avail", 0)
+    d_pct = lv.get("disk_pct", 0.0)
+    if d_tot == 0 and isinstance(ff.get("Disk"), list) and ff["Disk"]:
+        rd = next((d for d in ff["Disk"] if d.get("mountpoint") == "/"), ff["Disk"][0])
+        b = rd.get("bytes", {})
+        d_tot = b.get("total", 0) or 0
+        d_avail = b.get("free", 0) or 0
+        d_used = max(0, d_tot - d_avail)
+        d_pct = (d_used / d_tot * 100.0) if d_tot > 0 else 0.0
+    disk_kbps = float(lv.get("disk_kbps", 0.0))
+    d_txt = f"{format_bytes(d_used)} / {format_bytes(d_tot)}" if d_tot > 0 else "N/A"
+    d_free_txt = f"{format_bytes(d_avail)} free · I/O {format_rate(disk_kbps * 1024.0)}" if d_tot > 0 else "N/A"
+
+    # Network
+    ifname = lv.get("net_iface") or ""
+    net_conn = bool(lv.get("net_connected", False))
+    rx_bps = float(lv.get("net_rx_bps", 0.0))
+    tx_bps = float(lv.get("net_tx_bps", 0.0))
+    link_desc = lv.get("net_link_desc") or ("ONLINE" if net_conn else "DISCONNECTED")
+    ipv4 = ""
+    lip_list = ff.get("LocalIp", [])
+    if isinstance(lip_list, list) and lip_list:
+        matched = next((x for x in lip_list if x.get("name") == ifname), next((x for x in lip_list if x.get("defaultRoute")), lip_list[0]))
+        if not ifname:
+            ifname = matched.get("name", "")
+        ipv4 = matched.get("ipv4", "")
+
+    bat_cap = lv.get("bat_cap")
+    bat_st = lv.get("bat_status", "")
+
+    # Unified fixed separator column across all rows
+    all_labels = ["OS", "Host", "Kernel", "Model", "Load", "Usage", "Device", "Telemetry", "Root /", "I/O", "Link", "Traffic", "IP"]
+    if bat_cap is not None:
+        all_labels.append("Power")
+    max_lbl_w = max(vis_width(x) for x in all_labels)
+    icon_slot_w = 0 if asc else 3
+    sep_col = 2 + icon_slot_w + max_lbl_w + 2
+    avail_val_w = max(18, panel_w - (sep_col + 2))
+    meter_segs = 10 if avail_val_w >= 46 else (8 if avail_val_w >= 30 else 6)
+    sp_w = max(5, min(10, avail_val_w - 36)) if avail_val_w >= 42 else 0
+
+    def frow(glyph: str, label: str, val_styled: str, g_rgb=None, s_rgb=None) -> str:
+        gr = g_rgb or PALETTE["kali_blue"]
+        sr = s_rgb or PALETTE["midnight_blue"]
+        padded_lbl = pad_vis(label, max_lbl_w)
+        if asc:
+            left_s = f"  {stylist.paint(padded_lbl, lbl_col)}  "
         else:
-            for ln in panel:
-                content.append(_center_text(ln, cols))
-    else:
-        for ln in panel:
-            content.append(_center_text(ln, cols))
-    content.append("")
+            gw = vis_width(glyph)
+            gpad = " " * max(1, icon_slot_w - gw)
+            left_s = f"  {stylist.paint(glyph, gr, bold=True)}{gpad}{stylist.paint(padded_lbl, lbl_col)}  "
+        if vis_width(left_s) < sep_col:
+            left_s += " " * (sep_col - vis_width(left_s))
+        prefix = f"{left_s}{stylist.paint(vsep_ch, sr)} "
+        if vis_width(val_styled) > avail_val_w:
+            v_plain = ANSI_RE.sub("", val_styled)
+            return f"{prefix}{stylist.paint(truncate_plain(v_plain, avail_val_w, not asc), val_col)}"
+        return f"{prefix}{val_styled}"
 
-    max_scroll = max(0, len(content) - body_h)
-    state.normal_scroll = max(0, min(state.normal_scroll, max_scroll))
-    visible = content[state.normal_scroll : state.normal_scroll + body_h]
-    while len(visible) < body_h:
-        visible.append(" " * cols)
-    out = [_fit_line(ln, cols, stylist.ascii_mode) for ln in visible[:body_h]]
+    def sec_hdr(title: str, glyph: str, accent_rgb, tag: str = "") -> str:
+        if asc:
+            t_str = stylist.paint(f"  [{title}]", accent_rgb, bold=True)
+            tag_str = f" {stylist.paint(tag, lbl_col)}" if tag else ""
+            rem = max(2, panel_w - vis_width(t_str) - vis_width(tag_str) - 1)
+            return f"{t_str}{tag_str} {stylist.paint(hz * rem, rule_col)}"
+        g_part = stylist.paint(glyph, accent_rgb, bold=True)
+        t_part = stylist.gradient_text(title, HEADING_STOPS, bold=True)
+        tag_part = f" {stylist.paint(tag, lbl_col)}" if tag else ""
+        head_l = f"  {g_part} {t_part}{tag_part}"
+        rem = max(2, panel_w - vis_width(head_l) - 1)
+        rule = stylist.gradient_text(hz * rem, [PALETTE["kali_blue"], PALETTE["dark_indigo"], PALETTE["rule"]])
+        return f"{head_l} {rule}"
+
+    lines: list[str] = []
+
+    # ── Masthead + Dedicated Fixed Digital Clock ──────────────────
+    priv_badge = (
+        stylist.paint("ROOT", PALETTE["red"], bold=True)
+        if uid == 0
+        else stylist.paint("KALI LIVE", PALETTE["green"], bold=True)
+    )
+    # Dedicated digital clock formatted cleanly for terminal legibility
+    clock_badge = (
+        stylist.paint("◷ " if not asc else "", PALETTE["violet"])
+        + stylist.paint(f"{clock_hms}", PALETTE["cyan"], bold=True)
+        + stylist.paint(f" · {date_str}", PALETTE["muted"])
+    )
+    id_left = (
+        "  "
+        + stylist.paint(ic["user"] + " ", PALETTE["magenta"], bold=True)
+        + stylist.paint(user, PALETTE["cyan"], bold=True)
+        + stylist.paint("@", lbl_col)
+        + stylist.paint(host_name, PALETTE["violet"], bold=True)
+        + (f"  {stylist.paint(vsep_ch, rule_col)}  {priv_badge}" if panel_w >= 64 else "")
+    )
+    r_gap = max(1, panel_w - vis_width(id_left) - vis_width(clock_badge))
+    lines.append(f"{id_left}{' ' * r_gap}{clock_badge}")
+    lines.append("  " + stylist.gradient_text(heavy_hz * max(8, panel_w - 2), [PALETTE["deep_violet"], PALETTE["violet"], PALETTE["kali_blue"], PALETTE["cyan"]]))
+    lines.append("")
+
+    # ── SYSTEM IDENTITY (compact) ─────────────────────────────────
+    lines.append(sec_hdr("SYSTEM", ic["system"], PALETTE["cyan"]))
+    lines.append(frow(ic["system"], "OS", stylist.paint(f"{os_name} ({kern_arch})", val_col, bold=True), PALETTE["cyan"], PALETTE["kali_blue"]))
+    lines.append(frow(ic["kernel"], "Kernel", stylist.paint(f"{kern_str} · {sh_str} · up {up_str}", sec_val_col), PALETTE["kali_blue"], PALETTE["dark_indigo"]))
+    lines.append("")
+
+    # ── CPU ───────────────────────────────────────────────────────
+    cpu_sp = f" {stylist.paint(sparkline(lv.get('cpu_hist', [cpu_pct]), sp_w, asc, 100.0), PALETTE['cyan'], bold=True)}" if sp_w > 0 else ""
+    cpu_detail = f"{cpu_sp.lstrip()} {stylist.paint(loadavg, lbl_col)}".strip()
+    lines.append(sec_hdr("CPU", ic["cpu"], PALETTE["kali_blue"], f"{cores_l}c" if cores_l else ""))
+    lines.append(frow(ic["cpu"], "Model", stylist.paint(cpu_model, val_col), PALETTE["kali_blue"], PALETTE["kali_blue"]))
+    lines.append(frow(ic["cpu"], "Load", render_diamond_meter(cpu_pct, meter_segs, stylist, "cpu", detail=cpu_detail), PALETTE["violet"], PALETTE["dark_indigo"]))
+    lines.append("")
+
+    # ── MEMORY (RAM) ──────────────────────────────────────────────
+    mem_sp = f" {stylist.paint(sparkline(lv.get('mem_hist', [mem_pct]), sp_w, asc, 100.0), PALETTE['violet'], bold=True)}" if sp_w > 0 else ""
+    lines.append(sec_hdr("MEMORY", ic["ram"], PALETTE["violet"], "RAM"))
+    lines.append(frow(ic["ram"], "Usage", render_diamond_meter(mem_pct, meter_segs, stylist, "memory", detail=f"{stylist.paint(mem_txt, sec_val_col)}{mem_sp}") if mem_tot > 0 else stylist.paint("N/A", lbl_col), PALETTE["cyan"], PALETTE["kali_blue"]))
+    lines.append("")
+
+    # ── GPU ───────────────────────────────────────────────────────
+    lines.append(sec_hdr("GPU", ic["gpu"], PALETTE["magenta"]))
+    lines.append(frow(ic["gpu"], "Device", stylist.paint(gpu_name, val_col), PALETTE["magenta"], PALETTE["dark_indigo"]))
+    lines.append(frow(ic["gpu"], "Telemetry", stylist.paint(gpu_telemetry_str, PALETTE["cyan"] if gpu_parts else lbl_col), PALETTE["violet"], PALETTE["kali_blue"]))
+    lines.append("")
+
+    # ── SWAP ──────────────────────────────────────────────────────
+    lines.append(sec_hdr("SWAP", ic["ram"], PALETTE["dark_purple"]))
+    lines.append(frow(ic["ram"], "Usage", render_diamond_meter(swap_pct, meter_segs, stylist, "swap", detail=stylist.paint(swap_txt, sec_val_col)) if swap_tot > 0 else stylist.paint("Disabled", lbl_col), PALETTE["kali_blue"], PALETTE["dark_indigo"]))
+    lines.append("")
+
+    # ── STORAGE ───────────────────────────────────────────────────
+    lines.append(sec_hdr("STORAGE", ic["disk"], PALETTE["cyan"], "/"))
+    lines.append(frow(ic["disk"], "Root /", render_diamond_meter(d_pct, meter_segs, stylist, "storage", detail=stylist.paint(d_txt, sec_val_col)) if d_tot > 0 else stylist.paint("N/A", lbl_col), PALETTE["violet"], PALETTE["kali_blue"]))
+    lines.append(frow(ic["disk"], "I/O", stylist.paint(d_free_txt, sec_val_col), PALETTE["kali_blue"], PALETTE["dark_indigo"]))
+    if bat_cap is not None:
+        lines.append(frow(ic["battery"], "Power", render_diamond_meter(bat_cap, meter_segs, stylist, "power", detail=stylist.paint(bat_st or "Present", sec_val_col)), PALETTE["cyan"], PALETTE["kali_blue"]))
+    lines.append("")
+
+    # ── NETWORK ───────────────────────────────────────────────────
+    lines.append(sec_hdr("NETWORK", ic["network"], PALETTE["crimson"], "LIVE"))
+    if net_conn and ifname:
+        link_val = f"{stylist.paint(ifname, PALETTE['cyan'], bold=True)} {stylist.paint('·', rule_col)} {stylist.paint(link_desc, PALETTE['green'], bold=True)}"
+        traffic_val = (
+            stylist.paint("RX ", lbl_col)
+            + stylist.paint(format_rate(rx_bps), PALETTE["cyan"], bold=True)
+            + stylist.paint("  TX ", lbl_col)
+            + stylist.paint(format_rate(tx_bps), PALETTE["violet"], bold=True)
+        )
+        ip_disp = stylist.paint(ipv4, PALETTE["cyan"], bold=True) if (state.show_ip and ipv4) else stylist.paint("REDACTED (--show-ip)", lbl_col)
+        lines.append(frow(ic["iface"], "Link", link_val, PALETTE["cyan"], PALETTE["kali_blue"]))
+        lines.append(frow(ic["wifi"], "Traffic", traffic_val, PALETTE["magenta"], PALETTE["dark_indigo"]))
+        lines.append(frow(ic["ip"], "IP", ip_disp, PALETTE["violet"], PALETTE["kali_blue"]))
+    else:
+        lines.append(frow(ic["iface"], "Link", stylist.paint(f"{ifname + ' · ' if ifname else ''}DISCONNECTED", PALETTE["yellow"], bold=True), PALETTE["crimson"], PALETTE["dark_indigo"]))
+        lines.append(frow(ic["wifi"], "Traffic", stylist.paint("RX 0 B/s  TX 0 B/s", lbl_col), PALETTE["muted"], PALETTE["dark_indigo"]))
+
+    return lines
+
+
+def render_normal_view(cols: int, rows: int, state: TuiState, stylist: Stylist) -> list[str]:
+    """Render default centered Normal View: Neon animated Kali logo + real-time telemetry cards."""
+    body_h = max(1, rows - 1)
+    asc = stylist.ascii_mode
+
+    # Pick panel width & dragon size so the unified composition fits cleanly inside cols x body_h
+    panel_w = min(74, max(38, cols - 4))
+    dragon_src: list[str] = []
+    if state.dragon_full and cols >= 152 and body_h >= 34:
+        dragon_src = state.dragon_full
+    elif state.dragon_compact and cols >= 104 and body_h >= 24:
+        dragon_src = state.dragon_compact
+
+    composition: list[str] = []
+    if dragon_src:
+        dw = max(len(x) for x in dragon_src)
+        gap = 4 if cols >= (dw + 78) else 3
+        pw = min(72, cols - dw - gap - 4)
+        if pw >= 44:
+            panel = _build_normal_intel(pw, state, stylist)
+            if len(panel) <= body_h - 2 or len(dragon_src) >= len(panel):
+                d_col = _render_neon_dragon(dragon_src, state.tick, state.logo_scheme, stylist)
+                d_top = max(0, (len(panel) - len(d_col)) // 2)
+                p_top = max(0, (len(d_col) - len(panel)) // 2)
+                tot_h = max(len(d_col) + d_top, len(panel) + p_top)
+                blank_d = "\u2800" * dw
+                sp_gap = " " * max(1, gap // 2)
+                for r in range(tot_h):
+                    di, pi = r - d_top, r - p_top
+                    ls = d_col[di] if 0 <= di < len(d_col) else blank_d
+                    rs = pad_vis(panel[pi], pw) if 0 <= pi < len(panel) else (" " * pw)
+                    sp_rgb = sample_spectrum(r / max(1, tot_h - 1), SPINE_STOPS)
+                    sp = stylist.paint("|" if asc else "│", sp_rgb)
+                    composition.append(f"{ls}{sp_gap}{sp}{sp_gap}{rs}")
+            else:
+                # Tight vertical terminal: keep all sections visible cleanly on two balanced columns if wide, or compact panel
+                compact_panel = [ln for ln in panel if ln.strip()]
+                if len(compact_panel) <= body_h - 2:
+                    d_col = _render_neon_dragon(dragon_src, state.tick, state.logo_scheme, stylist)
+                    d_top = max(0, (len(compact_panel) - len(d_col)) // 2)
+                    p_top = max(0, (len(d_col) - len(compact_panel)) // 2)
+                    tot_h = max(len(d_col) + d_top, len(compact_panel) + p_top)
+                    blank_d = "\u2800" * dw
+                    sp_gap = " " * max(1, gap // 2)
+                    for r in range(tot_h):
+                        di, pi = r - d_top, r - p_top
+                        ls = d_col[di] if 0 <= di < len(d_col) else blank_d
+                        rs = pad_vis(compact_panel[pi], pw) if 0 <= pi < len(compact_panel) else (" " * pw)
+                        sp_rgb = sample_spectrum(r / max(1, tot_h - 1), SPINE_STOPS)
+                        sp = stylist.paint("|" if asc else "│", sp_rgb)
+                        composition.append(f"{ls}{sp_gap}{sp}{sp_gap}{rs}")
+
+    if not composition:
+        panel = _build_normal_intel(panel_w, state, stylist)
+        if state.dragon_compact and body_h >= len(panel) + len(state.dragon_compact) + 4 and cols >= 56:
+            d_col = _render_neon_dragon(state.dragon_compact, state.tick, state.logo_scheme, stylist)
+            composition.extend(d_col)
+            composition.append("")
+        composition.extend([pad_vis(ln, panel_w) for ln in panel])
+
+    # Center entire composition horizontally inside viewport
+    comp_w = max((vis_width(ln) for ln in composition), default=0)
+    left_pad = max(0, (cols - comp_w) // 2)
+    centered_comp = [(" " * left_pad) + ln for ln in composition]
+
+    # Center vertically with guaranteed >=1 blank line above and below when height allows
+    if len(centered_comp) + 2 <= body_h:
+        top_pad = max(1, (body_h - len(centered_comp)) // 2)
+        visible = ([" " * cols] * top_pad) + centered_comp
+        while len(visible) < body_h:
+            visible.append(" " * cols)
+        state.normal_scroll = 0
+    else:
+        padded = [""] + centered_comp + [""]
+        max_scroll = max(0, len(padded) - body_h)
+        state.normal_scroll = max(0, min(state.normal_scroll, max_scroll))
+        visible = padded[state.normal_scroll : state.normal_scroll + body_h]
+        while len(visible) < body_h:
+            visible.append(" " * cols)
+
+    out = [_fit_line(ln, cols, asc) for ln in visible[:body_h]]
     out.append(render_footer(cols, state, stylist))
     return out
 
@@ -731,9 +1082,11 @@ def run_tui(
     show_ip: bool = False,
     show_boot: bool = True,
     show_scan: bool = True,
+    init_view: str = "normal",
 ) -> int:
     speed_scale = {"fast": 0.55, "slow": 1.45}.get(speed, 1.0)
-    notice_wait = 0.08 if not show_boot else (0.20 if speed == "fast" else 0.45)
+    mode_init = "animated" if init_view == "animated" else "normal"
+    notice_wait = 0.08 if (mode_init == "normal" or not show_boot) else (0.20 if speed == "fast" else 0.45)
 
     # 1. Pre-launch exit instructions in normal terminal (abortable with Q)
     if not prelaunch_notice(timeout_s=notice_wait):
@@ -751,6 +1104,7 @@ def run_tui(
         theme=theme,
         speed=speed,
         show_ip=show_ip,
+        mode=mode_init,
         dragon_full=dragon_full,
         dragon_compact=dragon_compact,
     )
@@ -784,7 +1138,7 @@ def run_tui(
         in_alt = True
 
         cols, rows = get_term_size()
-        if show_boot:
+        if show_boot and mode_init == "animated":
             if not _run_boot_sequence(cols, rows, state, store, in_fd, speed_scale, show_scan):
                 return 0
             sys.stdout.write("\033[H\033[2J")
@@ -802,7 +1156,8 @@ def run_tui(
                 sys.stdout.write("\033[H\033[2J")
                 resized = False
 
-            if not state.paused and (t_start - last_sample) >= 0.9:
+            # Real-time telemetry updates (~1s) independently of animation pause
+            if (t_start - last_sample) >= 0.9:
                 store.sample_live()
                 last_sample = t_start
 
@@ -887,7 +1242,7 @@ def main() -> int:
     if len(sys.argv) < 12:
         sys.stderr.write(
             "Usage: tui.py <share_dir> <real_fastfetch> <layout> <theme> <color_mode> "
-            "<icon_mode> <logo_scheme> <speed> <show_ip> <show_boot> <show_scan>\n"
+            "<icon_mode> <logo_scheme> <speed> <show_ip> <show_boot> <show_scan> [init_view]\n"
         )
         return 2
     return run_tui(
@@ -902,6 +1257,7 @@ def main() -> int:
         show_ip=sys.argv[9] in ("true", "1", "yes"),
         show_boot=sys.argv[10] in ("true", "1", "yes"),
         show_scan=sys.argv[11] in ("true", "1", "yes"),
+        init_view=sys.argv[12] if len(sys.argv) > 12 else "normal",
     )
 
 

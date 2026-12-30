@@ -67,16 +67,34 @@ kff_probe_system() {
   KFF_SYS_KERNEL=$(uname -r 2>/dev/null || printf 'unknown')
   KFF_SYS_ARCH=$(uname -m 2>/dev/null || printf 'unknown')
 
-  if [ -r /etc/os-release ]; then
-    KFF_SYS_OS=$(awk -F= '/^PRETTY_NAME=/{gsub(/"/,"",$2); print $2; exit}' /etc/os-release 2>/dev/null || printf 'Linux')
-    KFF_SYS_DISTRO_ID=$(awk -F= '/^ID=/{gsub(/"/,"",$2); print $2; exit}' /etc/os-release 2>/dev/null || printf 'linux')
+  _kff_os_rel=${KFF_OS_RELEASE:-/etc/os-release}
+  if [ -r "$_kff_os_rel" ]; then
+    KFF_SYS_OS=$(awk -F= '/^PRETTY_NAME=/{gsub(/"/,"",$2); print $2; exit}' "$_kff_os_rel" 2>/dev/null || printf 'Linux')
+    KFF_SYS_DISTRO_ID=$(awk -F= '/^ID=/{gsub(/"/,"",$2); print tolower($2); exit}' "$_kff_os_rel" 2>/dev/null || printf 'linux')
+    KFF_SYS_DISTRO_LIKE=$(awk -F= '/^ID_LIKE=/{gsub(/"/,"",$2); print tolower($2); exit}' "$_kff_os_rel" 2>/dev/null || printf '')
   else
     KFF_SYS_OS=$(uname -s 2>/dev/null || printf 'Linux')
     KFF_SYS_DISTRO_ID="linux"
+    KFF_SYS_DISTRO_LIKE=""
   fi
 
   KFF_SYS_SHELL=$(basename -- "${SHELL:-sh}" 2>/dev/null || printf 'sh')
-  export KFF_SYS_USER KFF_SYS_HOST KFF_SYS_KERNEL KFF_SYS_ARCH KFF_SYS_OS KFF_SYS_DISTRO_ID KFF_SYS_SHELL
+  export KFF_SYS_USER KFF_SYS_HOST KFF_SYS_KERNEL KFF_SYS_ARCH KFF_SYS_OS KFF_SYS_DISTRO_ID KFF_SYS_DISTRO_LIKE KFF_SYS_SHELL
+}
+
+kff_is_kali_linux() {
+  _kff_os_rel=${KFF_OS_RELEASE:-/etc/os-release}
+  [ -r "$_kff_os_rel" ] || return 1
+  _id=$(awk -F= '/^ID=/{gsub(/"/,"",$2); print tolower($2); exit}' "$_kff_os_rel" 2>/dev/null || true)
+  _name=$(awk -F= '/^NAME=/{gsub(/"/,"",$2); print tolower($2); exit}' "$_kff_os_rel" 2>/dev/null || true)
+  _pretty=$(awk -F= '/^PRETTY_NAME=/{gsub(/"/,"",$2); print tolower($2); exit}' "$_kff_os_rel" 2>/dev/null || true)
+  case "$_id" in
+    kali|kali-linux) return 0 ;;
+  esac
+  case "$_name $_pretty" in
+    *"kali gnu/linux"*|*"kali linux"*) return 0 ;;
+  esac
+  return 1
 }
 
 kff_resolve_theme_file() {

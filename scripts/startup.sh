@@ -43,7 +43,11 @@ kff_startup_run() {
       kff_run_fastfetch "$_kff_share_dir" "$_kff_cfg_dir" "info" "$_kff_theme" "$_kff_logo_scheme" "$KFF_ICON_MODE" "${KFF_SHOW_IP:-false}" "${KFF_RAW_FASTFETCH:-false}"
       return $?
       ;;
-    tui|animate)
+    tui|tui_normal|tui_animated|animate)
+      _kff_init_view="normal"
+      if [ "$_kff_action" = "tui_animated" ] || [ "$_kff_action" = "animate" ]; then
+        _kff_init_view="animated"
+      fi
       if kff_can_animate && command -v python3 >/dev/null 2>&1 && [ -r "$_kff_share_dir/scripts/tui.py" ]; then
         _kff_real_ff=$(kff_resolve_real_fastfetch "$_kff_share_dir" "${KFF_SELF_PATH:-}" 2>/dev/null || true)
         if [ -z "$_kff_real_ff" ]; then
@@ -61,7 +65,8 @@ kff_startup_run() {
           "$_kff_speed" \
           "${KFF_SHOW_IP:-false}" \
           "$_kff_show_boot" \
-          "$_kff_show_scan"
+          "$_kff_show_scan" \
+          "$_kff_init_view"
         return $?
       fi
       if kff_can_animate; then

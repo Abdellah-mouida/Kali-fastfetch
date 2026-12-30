@@ -18,6 +18,20 @@ _SPARK_UNI = "▁▂▃▄▅▆▇█"
 _SPARK_ASC = "._-=+*#@"
 
 
+def format_rate(bps: float) -> str:
+    """Format byte-per-second throughput using B/s, KB/s, or MB/s."""
+    bps = max(0.0, float(bps))
+    if bps < 1024.0:
+        return f"{int(round(bps))} B/s"
+    kbps = bps / 1024.0
+    if kbps < 1024.0:
+        return f"{kbps:.1f} KB/s"
+    mbps = kbps / 1024.0
+    if mbps < 100.0:
+        return f"{mbps:.2f} MB/s"
+    return f"{mbps:.1f} MB/s"
+
+
 def sparkline(values: list[float], width: int, ascii_mode: bool = False, max_val: float = 100.0) -> str:
     """Render a bounded sparkline string of exact character length `width`."""
     if width <= 0:
@@ -38,7 +52,7 @@ def sparkline(values: list[float], width: int, ascii_mode: bool = False, max_val
 
 
 class TelemetryStore:
-    """Non-blocking telemetry aggregator combining /proc probes and Fastfetch JSON."""
+    """Non-blocking telemetry aggregator combining /proc & /sys probes and Fastfetch JSON."""
 
     def __init__(self, real_fastfetch_bin: str = "fastfetch", refresh_interval: float = 15.0):
         self.real_fastfetch_bin = real_fastfetch_bin
@@ -53,11 +67,12 @@ class TelemetryStore:
         self._ff_loading: bool = False
 
         self._prev_cpu: tuple[int, int] | None = None
-        self._prev_net: tuple[float, int, int] | None = None
+        self._prev_net: tuple[str, float, int, int] | None = None
         self._prev_disk: tuple[float, int] | None = None
 
         self._cpu_hist: deque[float] = deque(maxlen=24)
         self._mem_hist: deque[float] = deque(maxlen=24)
+        self._swap_hist: deque[float] = deque(maxlen=24)
         self._net_rx_hist: deque[float] = deque(maxlen=24)
         self._net_tx_hist: deque[float] = deque(maxlen=24)
         self._disk_hist: deque[float] = deque(maxlen=24)
@@ -189,10 +204,35 @@ class TelemetryStore:
         except (OSError, ValueError, IndexError):
             return 0
 
-    def _read_net_rates(self) -> tuple[float, float, str]:
-        rx_total = 0
-        tx_total = 0
-        active_if = ""
+    @staticmethod
+    def _detect_default_iface() -> str:
+        try:
+            with open("/proc/net/route", "r", encoding="utf-8") as fh:
+                for line in fh.readlines()[1:]:
+                    cols = line.split()
+                    if len(cols) >= 4 and cols[1] == "00000000":
+                        return cols[0]
+        except OSError:
+            pass
+        return ""
+
+    @staticmethod
+    def _iface_operstate(ifname: str) -> str:
+        if not ifname:
+            return "down"
+        p = f"/sys/class/net/{ifname}/operstate"
+        if os.path.isfile(p):
+            try:
+                with open(p, "r", encoding="utf-8") as fh:
+                    return fh.read().strip().lower()
+            except OSError:
+                pass
+        return "unknown"
+
+    def _read_net_rates(self) -> tuple[float, float, str, bool, str]:
+        """Return (rx_bps, tx_bps, active_iface, is_connected, link_desc)."""
+        default_if = self._detect_default_iface()
+        per_iface: dict[str, tuple[int, int]] = {}
         try:
             with open("/proc/net/dev", "r", encoding="utf-8") as fh:
                 for line in fh.readlines()[2:]:
@@ -202,25 +242,68 @@ class TelemetryStore:
                         continue
                     cols = rest.split()
                     if len(cols) >= 9:
-                        rx_b = int(cols[0])
-                        tx_b = int(cols[8])
-                        rx_total += rx_b
-                        tx_total += tx_b
-                        if not active_if and (rx_b > 0 or tx_b > 0):
-                            active_if = name
+                        per_iface[name] = (int(cols[0]), int(cols[8]))
         except (OSError, ValueError):
             pass
 
+        chosen = ""
+        if default_if and default_if in per_iface and self._iface_operstate(default_if) == "up":
+            chosen = default_if
+        else:
+            for name in per_iface:
+                if self._iface_operstate(name) == "up":
+                    chosen = name
+                    break
+            if not chosen and default_if in per_iface:
+                chosen = default_if
+
+        connected = bool(chosen and self._iface_operstate(chosen) == "up")
+        rx_b, tx_b = per_iface.get(chosen, (0, 0)) if chosen else (0, 0)
+
         now = time.monotonic()
-        rx_kbps = 0.0
-        tx_kbps = 0.0
-        if self._prev_net is not None:
-            pt, prx, ptx = self._prev_net
+        rx_bps = 0.0
+        tx_bps = 0.0
+        if connected and self._prev_net is not None and self._prev_net[0] == chosen:
+            _, pt, prx, ptx = self._prev_net
             dt = max(0.05, now - pt)
-            rx_kbps = max(0.0, (rx_total - prx) / 1024.0 / dt)
-            tx_kbps = max(0.0, (tx_total - ptx) / 1024.0 / dt)
-        self._prev_net = (now, rx_total, tx_total)
-        return rx_kbps, tx_kbps, active_if
+            if rx_b >= prx and tx_b >= ptx:
+                rx_bps = (rx_b - prx) / dt
+                tx_bps = (tx_b - ptx) / dt
+        self._prev_net = (chosen, now, rx_b, tx_b) if connected else None
+
+        link_desc = "DISCONNECTED"
+        if connected:
+            if os.path.isdir(f"/sys/class/net/{chosen}/wireless"):
+                link_desc = "WIFI UP"
+                try:
+                    with open("/proc/net/wireless", "r", encoding="utf-8") as fh:
+                        for ln in fh.readlines()[2:]:
+                            cols = ln.split()
+                            if cols and cols[0].rstrip(":") == chosen:
+                                link_val = float(cols[2].rstrip("."))
+                                sig_dbm = int(float(cols[3].rstrip(".")))
+                                pct = max(0, min(100, int(round(link_val / 70.0 * 100.0))))
+                                link_desc = f"WIFI {pct}% ({sig_dbm} dBm)"
+                                break
+                except (OSError, ValueError, IndexError):
+                    pass
+            else:
+                link_desc = "LINK UP"
+        return rx_bps, tx_bps, chosen, connected, link_desc
+
+    @staticmethod
+    def _read_root_storage() -> tuple[int, int, int, float]:
+        """Return (used_bytes, avail_bytes, total_bytes, pct) for `/` without spawning subprocesses."""
+        try:
+            st = os.statvfs("/")
+            tot = st.f_blocks * st.f_frsize
+            avail = st.f_bavail * st.f_frsize
+            free_root = st.f_bfree * st.f_frsize
+            used = max(0, tot - free_root)
+            pct = (used / tot * 100.0) if tot > 0 else 0.0
+            return used, avail, tot, pct
+        except OSError:
+            return 0, 0, 0, 0.0
 
     def _read_disk_io_kbps(self) -> float:
         sectors = 0
@@ -244,7 +327,74 @@ class TelemetryStore:
         self._prev_disk = (now, sectors)
         return kbps
 
-    def _read_power(self) -> tuple[float | None, str]:
+    @staticmethod
+    def _read_gpu_metrics() -> dict:
+        """Read genuine GPU utilization/VRAM/temperature/clock from Linux sysfs DRM & hwmon when exposed."""
+        res = {
+            "gpu_util_pct": None,
+            "gpu_vram_used": None,
+            "gpu_vram_tot": None,
+            "gpu_temp_c": None,
+            "gpu_freq_mhz": None,
+            "gpu_max_mhz": None,
+        }
+        drm_root = "/sys/class/drm"
+        if os.path.isdir(drm_root):
+            try:
+                cards = sorted(
+                    c for c in os.listdir(drm_root)
+                    if c.startswith("card") and "-" not in c
+                )
+            except OSError:
+                cards = []
+            for card in cards:
+                cdir = os.path.join(drm_root, card)
+                dev_dir = os.path.join(cdir, "device")
+                # AMD/other DRM utilization & VRAM sysfs
+                for p in (os.path.join(dev_dir, "gpu_busy_percent"), os.path.join(cdir, "gpu_busy_percent")):
+                    if res["gpu_util_pct"] is None and os.path.isfile(p):
+                        try:
+                            with open(p, "r", encoding="utf-8") as fh:
+                                res["gpu_util_pct"] = max(0.0, min(100.0, float(fh.read().strip())))
+                        except (OSError, ValueError):
+                            pass
+                vram_u = os.path.join(dev_dir, "mem_info_vram_used")
+                vram_t = os.path.join(dev_dir, "mem_info_vram_total")
+                if res["gpu_vram_tot"] is None and os.path.isfile(vram_u) and os.path.isfile(vram_t):
+                    try:
+                        with open(vram_u, "r", encoding="utf-8") as fu, open(vram_t, "r", encoding="utf-8") as ft:
+                            res["gpu_vram_used"] = int(fu.read().strip())
+                            res["gpu_vram_tot"] = int(ft.read().strip())
+                    except (OSError, ValueError):
+                        pass
+                # Intel i915 frequency counters (genuinely exposed on Intel GPUs)
+                act_p = os.path.join(cdir, "gt_act_freq_mhz")
+                max_p = os.path.join(cdir, "gt_max_freq_mhz")
+                if res["gpu_freq_mhz"] is None and os.path.isfile(act_p):
+                    try:
+                        with open(act_p, "r", encoding="utf-8") as fh:
+                            res["gpu_freq_mhz"] = int(fh.read().strip())
+                        if os.path.isfile(max_p):
+                            with open(max_p, "r", encoding="utf-8") as fm:
+                                res["gpu_max_mhz"] = int(fm.read().strip())
+                    except (OSError, ValueError):
+                        pass
+                # GPU hwmon temp if linked under DRM device
+                hw_dir = os.path.join(dev_dir, "hwmon")
+                if res["gpu_temp_c"] is None and os.path.isdir(hw_dir):
+                    try:
+                        for hm in sorted(os.listdir(hw_dir)):
+                            tp = os.path.join(hw_dir, hm, "temp1_input")
+                            if os.path.isfile(tp):
+                                with open(tp, "r", encoding="utf-8") as fh:
+                                    res["gpu_temp_c"] = float(fh.read().strip()) / 1000.0
+                                break
+                    except (OSError, ValueError):
+                        pass
+        return res
+
+    @staticmethod
+    def _read_power() -> tuple[float | None, str]:
         base = "/sys/class/power_supply"
         if not os.path.isdir(base):
             return None, ""
@@ -271,14 +421,17 @@ class TelemetryStore:
         mem_used, mem_tot, mem_pct, swap_used, swap_tot, swap_pct = self._read_mem()
         loadavg = self._read_loadavg()
         uptime_sec = self._read_uptime_sec()
-        rx_kbps, tx_kbps, active_if = self._read_net_rates()
+        rx_bps, tx_bps, active_if, net_connected, net_link_desc = self._read_net_rates()
+        disk_used, disk_avail, disk_tot, disk_pct = self._read_root_storage()
         disk_kbps = self._read_disk_io_kbps()
+        gpu_metrics = self._read_gpu_metrics()
         bat_cap, bat_st = self._read_power()
 
         self._cpu_hist.append(cpu_pct)
         self._mem_hist.append(mem_pct)
-        self._net_rx_hist.append(rx_kbps)
-        self._net_tx_hist.append(tx_kbps)
+        self._swap_hist.append(swap_pct)
+        self._net_rx_hist.append(rx_bps / 1024.0)
+        self._net_tx_hist.append(tx_bps / 1024.0)
         self._disk_hist.append(disk_kbps)
 
         live = {
@@ -291,19 +444,29 @@ class TelemetryStore:
             "swap_pct": swap_pct,
             "loadavg": loadavg,
             "uptime_sec": uptime_sec,
-            "net_rx_kbps": rx_kbps,
-            "net_tx_kbps": tx_kbps,
+            "net_rx_bps": rx_bps,
+            "net_tx_bps": tx_bps,
+            "net_rx_kbps": rx_bps / 1024.0,
+            "net_tx_kbps": tx_bps / 1024.0,
             "net_iface": active_if,
+            "net_connected": net_connected,
+            "net_link_desc": net_link_desc,
+            "disk_used": disk_used,
+            "disk_avail": disk_avail,
+            "disk_tot": disk_tot,
+            "disk_pct": disk_pct,
             "disk_kbps": disk_kbps,
             "bat_cap": bat_cap,
             "bat_status": bat_st,
             "cpu_hist": list(self._cpu_hist),
             "mem_hist": list(self._mem_hist),
+            "swap_hist": list(self._swap_hist),
             "net_rx_hist": list(self._net_rx_hist),
             "net_tx_hist": list(self._net_tx_hist),
             "disk_hist": list(self._disk_hist),
             "sampled_at": time.time(),
         }
+        live.update(gpu_metrics)
         with self._lock:
             self._live = live
         return dict(live)
