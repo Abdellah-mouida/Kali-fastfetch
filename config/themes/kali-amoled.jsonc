@@ -9,13 +9,13 @@
     "padding": {
       "top": 1,
       "left": 1,
-      "right": 3
+      "right": 4
     }
   },
   "display": {
     "separator": " │ ",
     "color": {
-      "keys": "#7C8FA8",
+      "keys": "#BAC8DC",
       "title": "#D946EF",
       "output": "#F0F6FF",
       "separator": "#312E81"
@@ -23,19 +23,8 @@
     "key": {
       "paddingLeft": 2
     },
-    "bar": {
-      "char": {
-        "elapsed": "◆",
-        "total": "◇"
-      },
-      "border": {
-        "left": "",
-        "right": ""
-      },
-      "width": 10
-    },
     "percent": {
-      "type": 3,
+      "type": 2,
       "color": {
         "green": "#32D583",
         "yellow": "#FFB547",
@@ -49,58 +38,35 @@
       "type": "title",
       "color": {
         "user": "#00D7FF",
-        "at": "#7C8FA8",
+        "at": "#92A5C0",
         "host": "#8B5CF6"
       }
     },
-    {
-      "type": "custom",
-      "format": "{#38;2;59;21;120}━━━━━━━━━━{#38;2;91;33;182}━━━━━━━━━━{#38;2;49;46;129}━━━━━━━━━━{#38;2;54;123;245}━━━━━━━━━━{#38;2;0;215;255}━━━━━━━━━━"
-    },
     "break",
     {
       "type": "custom",
-      "format": "{#38;2;139;92;246}[01] {#38;2;0;215;255}󰣇 {#38;2;54;123;245}SYS{#38;2;217;70;239}TEM {#38;2;58;74;108}──────────────────────────────────────────"
+      "format": "{#38;2;0;215;255}󰣇 {#38;2;54;123;245}SYS{#38;2;139;92;246}TEM"
     },
     { "type": "os",       "key": "󰣇  OS        " },
     { "type": "kernel",   "key": "󰒋  Kernel    " },
-    { "type": "uptime",   "key": "󰥔  Uptime    " },
-    { "type": "host",     "key": "󰌢  Host      " },
     { "type": "de",       "key": "󰇄  Desktop   " },
-    { "type": "wm",       "key": "󰒃  WM        " },
     { "type": "shell",    "key": "󰆍  Shell     " },
+    { "type": "uptime",   "key": "󰥔  Uptime    " },
     "break",
     {
       "type": "custom",
-      "format": "{#38;2;139;92;246}[02] {#38;2;139;92;246}󰻠 {#38;2;54;123;245}HARD{#38;2;217;70;239}WARE {#38;2;58;74;108}────────────────────────────────────────"
+      "format": "{#38;2;139;92;246}󰻠 {#38;2;54;123;245}HARD{#38;2;217;70;239}WARE"
     },
     { "type": "cpu",      "key": "󰻠  CPU       " },
     { "type": "gpu",      "key": "󰢮  GPU       " },
-    {
-      "type": "memory",
-      "key": "󰍛  Memory    ",
-      "percent": { "type": 3, "green": 50, "yellow": 75 }
-    },
-    {
-      "type": "swap",
-      "key": "󰍛  Swap      ",
-      "percent": { "type": 3, "green": 50, "yellow": 75 }
-    },
-    {
-      "type": "disk",
-      "key": "󰋊  Storage   ",
-      "folders": "/",
-      "percent": { "type": 3, "green": 75, "yellow": 90 }
-    },
-    {
-      "type": "battery",
-      "key": "󰁹  Power     ",
-      "percent": { "type": 3, "green": 60, "yellow": 25 }
-    },
+    { "type": "memory",   "key": "󰍛  RAM       " },
+    { "type": "swap",     "key": "󰾴  Swap      " },
+    { "type": "disk",     "key": "󰋊  Storage   ", "folders": "/" },
+    { "type": "battery",  "key": "󰁹  Power     " },
     "break",
     {
       "type": "custom",
-      "format": "{#38;2;139;92;246}[03] {#38;2;217;70;239}󰖟 {#38;2;54;123;245}NET{#38;2;225;29;72}WORK {#38;2;58;74;108}─────────────────────────────────────────"
+      "format": "{#38;2;217;70;239}󰖟 {#38;2;54;123;245}NET{#38;2;225;29;72}WORK"
     },
     {
       "type": "localip",
@@ -109,21 +75,6 @@
       "showIpv4": true,
       "showIpv6": false,
       "format": "{ifname} · ONLINE (IP redacted)"
-    },
-    "break",
-    {
-      "type": "custom",
-      "format": "{#38;2;139;92;246}[04] {#38;2;225;29;72}󰆍 {#38;2;54;123;245}ENVIRON{#38;2;217;70;239}MENT {#38;2;58;74;108}─────────────────────────────────────"
-    },
-    { "type": "terminal", "key": "󰆍  Terminal  " },
-    { "type": "display",  "key": "󰍹  Display   " },
-    { "type": "theme",    "key": "󰏘  Theme     " },
-    { "type": "icons",    "key": "󰏘  Icons     " },
-    { "type": "packages", "key": "󰏖  Packages  " },
-    "break",
-    {
-      "type": "colors",
-      "symbol": "diamond"
     },
     "break"
   ]

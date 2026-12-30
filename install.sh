@@ -2,7 +2,7 @@
 # Kali Fastfetch V3 POSIX installer
 set -eu
 
-KFF_VERSION="3.0.0"
+KFF_VERSION="3.2.2"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 XDG_CONF=${XDG_CONFIG_HOME:-"$HOME/.config"}
 XDG_DATA=${XDG_DATA_HOME:-"$HOME/.local/share"}
@@ -429,7 +429,7 @@ case ":$PATH:" in
     ;;
 esac
 
-printf '\n%bKali Fastfetch V3 (%s) installed successfully!%b\n' "$C_CYAN" "$KFF_VERSION" "$C_RST"
+printf '\n%bKali Fastfetch V%s installed successfully!%b\n' "$C_CYAN" "$KFF_VERSION" "$C_RST"
 printf '  Default V3 TUI : fastfetch\n'
 printf '  Static layout  : fastfetch --static\n'
 printf '  User settings  : %s\n' "$KFF_CFG_FILE"

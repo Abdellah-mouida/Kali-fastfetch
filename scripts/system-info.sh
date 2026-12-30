@@ -174,7 +174,7 @@ kff_run_fastfetch() {
     fi
   fi
 
-  # Primary Hacker Mode Dashboard path (Fastfetch JSON telemetry -> modular renderer)
+  # Primary Dashboard path (Fastfetch JSON telemetry -> consolidated renderer)
   if [ "$_kff_raw" != "true" ] && command -v python3 >/dev/null 2>&1 && [ -r "$_kff_share_dir/scripts/dashboard.py" ]; then
     _kff_modules="title:os:host:kernel:uptime:packages:shell:display:de:wm:theme:icons:font:terminal:terminalfont:cpu:cpuusage:gpu:memory:swap:disk:battery:localip"
     _kff_ff_json=$("$_kff_real_ff" -s "$_kff_modules" --format json 2>/dev/null || true)
