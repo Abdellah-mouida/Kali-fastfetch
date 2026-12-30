@@ -394,6 +394,67 @@ class TelemetryStore:
         return res
 
     @staticmethod
+    def _read_thermal_c() -> float | None:
+        """Read genuine CPU/package temperature from Linux thermal_zone or hwmon sysfs."""
+        tz_root = "/sys/class/thermal"
+        best: float | None = None
+        if os.path.isdir(tz_root):
+            try:
+                zones = sorted(z for z in os.listdir(tz_root) if z.startswith("thermal_zone"))
+            except OSError:
+                zones = []
+            preferred: list[float] = []
+            fallback: list[float] = []
+            for z in zones:
+                zdir = os.path.join(tz_root, z)
+                tp = os.path.join(zdir, "temp")
+                ty = os.path.join(zdir, "type")
+                if not os.path.isfile(tp):
+                    continue
+                try:
+                    with open(tp, "r", encoding="utf-8") as fh:
+                        val = float(fh.read().strip()) / 1000.0
+                    if not (5.0 <= val <= 125.0):
+                        continue
+                    ztype = ""
+                    if os.path.isfile(ty):
+                        with open(ty, "r", encoding="utf-8") as fh:
+                            ztype = fh.read().strip().lower()
+                    if any(k in ztype for k in ("x86_pkg", "k10temp", "tctl", "cpu", "core", "acpitz")):
+                        preferred.append(val)
+                    else:
+                        fallback.append(val)
+                except (OSError, ValueError):
+                    pass
+            if preferred:
+                best = preferred[0]
+            elif fallback:
+                best = fallback[0]
+        if best is not None:
+            return best
+        hw_root = "/sys/class/hwmon"
+        if os.path.isdir(hw_root):
+            try:
+                for hm in sorted(os.listdir(hw_root)):
+                    hdir = os.path.join(hw_root, hm)
+                    np = os.path.join(hdir, "name")
+                    tp = os.path.join(hdir, "temp1_input")
+                    if not os.path.isfile(tp):
+                        continue
+                    name = ""
+                    if os.path.isfile(np):
+                        with open(np, "r", encoding="utf-8") as fh:
+                            name = fh.read().strip().lower()
+                    if any(k in name for k in ("coretemp", "k10temp", "zenpower", "cpu")):
+                        with open(tp, "r", encoding="utf-8") as fh:
+                            val = float(fh.read().strip()) / 1000.0
+                        if 5.0 <= val <= 125.0:
+                            return val
+            except (OSError, ValueError):
+                pass
+        return None
+
+    @staticmethod
     def _read_power() -> tuple[float | None, str]:
         base = "/sys/class/power_supply"
         if not os.path.isdir(base):
@@ -425,6 +486,7 @@ class TelemetryStore:
         disk_used, disk_avail, disk_tot, disk_pct = self._read_root_storage()
         disk_kbps = self._read_disk_io_kbps()
         gpu_metrics = self._read_gpu_metrics()
+        temp_c = self._read_thermal_c()
         bat_cap, bat_st = self._read_power()
 
         self._cpu_hist.append(cpu_pct)
@@ -456,6 +518,7 @@ class TelemetryStore:
             "disk_tot": disk_tot,
             "disk_pct": disk_pct,
             "disk_kbps": disk_kbps,
+            "temp_c": temp_c,
             "bat_cap": bat_cap,
             "bat_status": bat_st,
             "cpu_hist": list(self._cpu_hist),

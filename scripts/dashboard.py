@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""KaliFastfetch Cybersecurity Console Renderer.
+"""Kali Fastfetch V3.2.2 — Consolidated Console Renderer & Circular Gauges.
 
-Renders live Fastfetch JSON telemetry and local Linux sysfs/procfs probes
-with:
-- Dark Violet -> Dark Indigo -> Midnight Blue -> Electric Blue -> Cyan depth
-- Luminous gradient section headings with selective magenta & crimson accents
-- One mathematically fixed separator column using terminal display widths
-- Radial + segmented diamond geometric resource meters
-- Top and bottom vertical breathing lines at every terminal width
+Renders Fastfetch JSON telemetry and local Linux sysfs/procfs probes with:
+- Deep Violet -> Dark Purple -> Dark Indigo -> Midnight Blue -> Electric Blue -> Cyan
+- Three consolidated sections: SYSTEM, HARDWARE, NETWORK (no divider clutter)
+- Bold section headings and bold specification labels aligned to one separator column
+- Reusable Braille circular utilization gauges (zero rectangular progress bars)
+- Clean negative-space separation and top/bottom vertical breathing padding
 """
 
 import json
+import math
 import os
 import re
-import shutil
 import sys
 import unicodedata
 
@@ -31,20 +30,11 @@ LOGO_GRADIENT_STOPS = [
 
 # Luminous Heading Spectrum: Electric Blue -> Violet -> Magenta -> Crimson Accent
 HEADING_STOPS = [
-    (0, 215, 255),   # Cyan highlight #00D7FF
-    (54, 123, 245),  # Electric blue  #367BF5
+    (0, 215, 255),   # Cyan highlight  #00D7FF
+    (54, 123, 245),  # Electric blue   #367BF5
     (139, 92, 246),  # Luminous violet #8B5CF6
-    (217, 70, 239),  # Magenta        #D946EF
-    (225, 29, 72),   # Crimson accent #E11D48
-]
-
-# Structural Spine Spectrum (matches logo depth with subtle luminance)
-SPINE_STOPS = [
-    (74, 29, 138),   # Dark purple    #4A1D8A
-    (49, 46, 129),   # Dark indigo    #312E81
-    (54, 123, 245),  # Electric blue  #367BF5
-    (139, 92, 246),  # Violet         #8B5CF6
-    (0, 215, 255),   # Cyan           #00D7FF
+    (217, 70, 239),  # Magenta         #D946EF
+    (225, 29, 72),   # Crimson accent  #E11D48
 ]
 
 PALETTE = {
@@ -59,8 +49,8 @@ PALETTE = {
     "cyan": (0, 215, 255),           # #00D7FF
     "white": (240, 246, 255),        # #F0F6FF
     "light_gray": (186, 200, 220),   # #BAC8DC
-    "muted": (124, 143, 168),        # #7C8FA8
-    "dim_track": (60, 72, 98),       # #3C4862
+    "muted": (146, 165, 192),        # #92A5C0
+    "dim_track": (56, 62, 102),      # #383E66
     "rule": (58, 74, 108),           # #3A4A6C
     "green": (50, 213, 131),         # #32D583
     "yellow": (255, 181, 71),        # #FFB547
@@ -72,79 +62,67 @@ ICONS = {
         "system": "󰣇",
         "hardware": "󰻠",
         "network": "󰖟",
-        "env": "󰆍",
         "user": "󰀄",
-        "host": "󰌢",
         "kernel": "󰒋",
         "uptime": "󰥔",
         "desktop": "󰇄",
-        "wm": "󰒃",
         "shell": "󰆍",
         "cpu": "󰻠",
         "gpu": "󰢮",
         "ram": "󰍛",
+        "swap": "󰾴",
         "disk": "󰋊",
+        "thermal": "󰔏",
         "battery": "󰁹",
         "iface": "󰖟",
         "wifi": "󰤨",
+        "download": "󰇚",
+        "upload": "󰕒",
         "ip": "󰩟",
-        "theme": "󰏘",
-        "packages": "󰏖",
-        "term": "󰆍",
-        "display": "󰍹",
-        "dot": "◆",
     },
     "unicode": {
-        "system": "◆",
-        "hardware": "◈",
+        "system": "✦",
+        "hardware": "⚙",
         "network": "⇄",
-        "env": "▸",
-        "user": "◈",
-        "host": "▣",
+        "user": "●",
         "kernel": "◎",
         "uptime": "◷",
         "desktop": "▤",
-        "wm": "◊",
         "shell": "▸",
-        "cpu": "◈",
-        "gpu": "◇",
-        "ram": "▥",
+        "cpu": "◎",
+        "gpu": "◉",
+        "ram": "◐",
+        "swap": "◑",
         "disk": "◫",
+        "thermal": "☼",
         "battery": "⏻",
         "iface": "⇄",
         "wifi": "◉",
+        "download": "↓",
+        "upload": "↑",
         "ip": "◎",
-        "theme": "◐",
-        "packages": "▫",
-        "term": "▸",
-        "display": "▭",
-        "dot": "◆",
     },
     "ascii": {
         "system": "",
         "hardware": "",
         "network": "",
-        "env": "",
         "user": "[U]",
-        "host": "[H]",
         "kernel": "[K]",
         "uptime": "[T]",
         "desktop": "[D]",
-        "wm": "[W]",
         "shell": "[$]",
         "cpu": "[C]",
         "gpu": "[G]",
         "ram": "[M]",
+        "swap": "[W]",
         "disk": "[S]",
+        "thermal": "[F]",
         "battery": "[B]",
         "iface": "[N]",
         "wifi": "[~]",
+        "download": "[v]",
+        "upload": "[^]",
         "ip": "[@]",
-        "theme": "[A]",
-        "packages": "[P]",
-        "term": "[>]",
-        "display": "[R]",
-        "dot": "*",
     },
 }
 
@@ -226,7 +204,7 @@ class Stylist:
         if self.color_mode == "none" or not text:
             return text
         if self.color_mode == "truecolor":
-            r, g, b = rgb or (76, 74, 122)
+            r, g, b = rgb or (84, 80, 134)
             return f"\x1b[2;38;2;{r};{g};{b}m{text}\x1b[0m"
         if self.color_mode == "256":
             return f"\x1b[2;38;5;60m{text}\x1b[0m"
@@ -277,32 +255,32 @@ class Stylist:
     @staticmethod
     def _to_256(r: int, g: int, b: int) -> int:
         if r > 200 and g < 80 and b < 110:
-            return 197  # crimson
+            return 197
         if r > 180 and b > 200 and g < 120:
-            return 165  # magenta
+            return 165
         if r < 70 and g < 50 and b >= 110:
-            return 54   # deep violet / indigo
+            return 54
         if r < 50 and g < 90 and b >= 140:
-            return 19   # midnight blue
+            return 19
         if r > 120 and b > 210 and g < 150:
-            return 135  # violet
+            return 135
         if r < 40 and g > 180:
-            return 45   # cyan
+            return 45
         if r < 90 and b > 200:
-            return 33   # electric blue
+            return 33
         if g > 190 and r < 80:
-            return 48   # green
+            return 48
         if r > 200 and g > 150 and b < 120:
-            return 215  # yellow
+            return 215
         if r > 200 and g < 120:
-            return 204  # red
+            return 204
         if r > 210 and g > 210:
-            return 255  # white
+            return 255
         if r > 160 and g > 180:
-            return 251  # light gray
+            return 251
         if r < 85 and g < 95:
-            return 239  # dim track
-        return 103      # muted gray
+            return 239
+        return 103
 
     @staticmethod
     def _to_ansi(r: int, g: int, b: int) -> int:
@@ -354,8 +332,6 @@ def colorize_dragon(lines: list[str], scheme: str, stylist: Stylist) -> list[str
             out.append(stylist.paint(line, rgb, bold=(ty > 0.35)))
             continue
 
-        # Subtle horizontal depth modulation across non-blank Braille cells
-        # keeps silhouette intact while mixing dark indigo/violet shadows with electric blue/cyan edges
         parts = []
         last_rgb = None
         for x, ch in enumerate(line):
@@ -378,10 +354,13 @@ def colorize_dragon(lines: list[str], scheme: str, stylist: Stylist) -> list[str
 def format_bytes(b: int) -> str:
     gib = b / (1024**3)
     if gib >= 100:
-        return f"{gib:.0f}G"
+        return f"{gib:.0f} GiB"
     if gib >= 10:
-        return f"{gib:.1f}G"
-    return f"{gib:.2f}G"
+        return f"{gib:.1f} GiB"
+    if gib >= 1.0 or b == 0:
+        return f"{gib:.2f} GiB"
+    mib = b / (1024**2)
+    return f"{mib:.0f} MiB"
 
 
 def format_uptime(ms: int) -> str:
@@ -397,13 +376,13 @@ def format_uptime(ms: int) -> str:
 
 
 def metric_palette(kind: str, pct: float):
-    """Return (gradient_stops, dial_color, pct_color) tailored to each resource's meaning."""
+    """Return (arc_gradient_stops, accent_rgb, pct_rgb) with intensity scaling per utilization."""
     if kind in ("memory", "swap"):
         if pct < 50:
             return (
-                [PALETTE["dark_indigo"], PALETTE["midnight_blue"], PALETTE["kali_blue"], PALETTE["cyan"]],
+                [PALETTE["dark_purple"], PALETTE["dark_indigo"], PALETTE["kali_blue"], PALETTE["cyan"]],
                 PALETTE["cyan"],
-                PALETTE["light_gray"],
+                PALETTE["white"],
             )
         if pct < 80:
             return (
@@ -419,32 +398,49 @@ def metric_palette(kind: str, pct: float):
             )
         return (
             [PALETTE["magenta"], PALETTE["crimson"], PALETTE["red"]],
-            PALETTE["red"],
+            PALETTE["crimson"],
             PALETTE["red"],
         )
 
     if kind == "storage":
-        # Storage uses capacity-appropriate thresholds (75% warn, 90% critical)
         if pct < 75:
             return (
-                [PALETTE["midnight_blue"], PALETTE["kali_blue"], PALETTE["cyan"]],
+                [PALETTE["dark_indigo"], PALETTE["midnight_blue"], PALETTE["kali_blue"], PALETTE["cyan"]],
                 PALETTE["kali_blue"],
-                PALETTE["light_gray"],
+                PALETTE["white"],
             )
         if pct < 90:
             return (
                 [PALETTE["dark_purple"], PALETTE["violet"], PALETTE["magenta"]],
-                PALETTE["yellow"],
+                PALETTE["magenta"],
                 PALETTE["yellow"],
             )
         return (
-            [PALETTE["crimson"], PALETTE["red"]],
+            [PALETTE["magenta"], PALETTE["crimson"], PALETTE["red"]],
+            PALETTE["crimson"],
             PALETTE["red"],
+        )
+
+    if kind == "gpu":
+        if pct < 60:
+            return (
+                [PALETTE["deep_violet"], PALETTE["dark_purple"], PALETTE["violet"], PALETTE["cyan"]],
+                PALETTE["violet"],
+                PALETTE["white"],
+            )
+        if pct < 85:
+            return (
+                [PALETTE["violet"], PALETTE["kali_blue"], PALETTE["magenta"]],
+                PALETTE["magenta"],
+                PALETTE["cyan"],
+            )
+        return (
+            [PALETTE["magenta"], PALETTE["crimson"], PALETTE["red"]],
+            PALETTE["crimson"],
             PALETTE["red"],
         )
 
     if kind == "power":
-        # Battery is inverted: high charge is healthy cyan/blue, low charge is crimson/red
         if pct >= 60:
             return (
                 [PALETTE["midnight_blue"], PALETTE["kali_blue"], PALETTE["cyan"]],
@@ -453,122 +449,160 @@ def metric_palette(kind: str, pct: float):
             )
         if pct >= 25:
             return (
-                [PALETTE["dark_purple"], PALETTE["violet"], PALETTE["kali_blue"]],
+                [PALETTE["dark_purple"], PALETTE["violet"], PALETTE["magenta"]],
                 PALETTE["yellow"],
                 PALETTE["yellow"],
             )
         return (
             [PALETTE["magenta"], PALETTE["crimson"], PALETTE["red"]],
-            PALETTE["red"],
+            PALETTE["crimson"],
             PALETTE["red"],
         )
 
-    # CPU Load
+    # CPU load
     if pct < 45:
         return (
-            [PALETTE["dark_indigo"], PALETTE["midnight_blue"], PALETTE["kali_blue"], PALETTE["cyan"]],
+            [PALETTE["deep_violet"], PALETTE["dark_indigo"], PALETTE["kali_blue"], PALETTE["cyan"]],
             PALETTE["cyan"],
-            PALETTE["light_gray"],
+            PALETTE["white"],
         )
     if pct < 80:
         return (
-            [PALETTE["dark_purple"], PALETTE["violet"], PALETTE["magenta"], PALETTE["kali_blue"]],
+            [PALETTE["dark_purple"], PALETTE["violet"], PALETTE["kali_blue"], PALETTE["magenta"]],
             PALETTE["violet"],
             PALETTE["cyan"],
         )
     return (
         [PALETTE["magenta"], PALETTE["crimson"], PALETTE["red"]],
-        PALETTE["red"],
+        PALETTE["crimson"],
         PALETTE["red"],
     )
 
 
-def render_diamond_meter(
-    pct: float,
-    segments: int,
+def render_circular_gauge(
+    pct: float | None,
+    label: str,
     stylist: Stylist,
-    kind: str,
-    detail: str = "",
-) -> str:
-    """Render a radial dial + segmented diamond geometric meter:
+    kind: str = "memory",
+    prominent: bool = False,
+) -> list[str]:
+    """Reusable circular consumption indicator (4 rows tall, consistent proportions).
 
-    Truecolor/Unicode: ◕ ◆◆◆◆◆◆◈◇  84% · 3.11G / 3.71G
-    ASCII fallback:    (o) ######..  84% | 3.11G / 3.71G
+    Truecolor/Unicode renders a 6x3 Braille dot-matrix ring (12x12 pixel aspect -> true circle)
+    with thin empty track (`0%`), smooth clockwise proportional arc (`1..99%`), full luminous
+    ring (`100%`), exact percentage centered inside the ring, and a bold label underneath.
+    ASCII mode renders a compact circular parenthesized gauge without rectangular bars.
     """
-    pct_clamped = max(0.0, min(100.0, pct))
-    stops, dial_col, pct_col = metric_palette(kind, pct_clamped)
+    pct_val = 0.0 if pct is None else max(0.0, min(100.0, float(pct)))
+    stops, accent_rgb, pct_rgb = metric_palette(kind, pct_val)
+    center_txt = " N/A" if pct is None else f"{int(round(pct_val)):3d}%"
+    lbl_txt = label[:6].center(6)
 
     if stylist.ascii_mode:
-        if pct_clamped >= 88:
-            dial = "(*)"
-        elif pct_clamped >= 50:
-            dial = "(o)"
-        elif pct_clamped >= 15:
-            dial = "(.)"
+        ring_w = 7
+        if pct is None:
+            arc_top, arc_bot = " .---. ", " '---' "
         else:
-            dial = "( )"
-        filled = int(round((pct_clamped / 100.0) * segments))
-        gauge = "#" * filled + "." * (segments - filled)
-        pct_str = f"{int(round(pct_clamped)):3d}%"
-        meter = f"{dial} {gauge}  {pct_str}"
-        if detail:
-            meter = f"{meter} · {detail}"
-        return meter
+            filled = int(round((pct_val / 100.0) * 6))
+            top_dots = "*" * min(3, filled) + "." * max(0, 3 - filled)
+            bot_dots = "*" * max(0, filled - 3) + "." * max(0, 6 - max(3, filled))
+            arc_top = f" .{top_dots}. "
+            arc_bot = f" '{bot_dots}' "
+        mid = f"({center_txt[:4]}) "
+        lbl_a = label[:7].center(ring_w)
+        return [
+            pad_vis(arc_top, ring_w),
+            pad_vis(mid, ring_w),
+            pad_vis(arc_bot, ring_w),
+            pad_vis(lbl_a, ring_w),
+        ]
 
-    # Radial quarter-circle dial (Option A)
-    if pct_clamped <= 4:
-        dial_ch = "○"
-    elif pct_clamped <= 32:
-        dial_ch = "◔"
-    elif pct_clamped <= 62:
-        dial_ch = "◑"
-    elif pct_clamped <= 90:
-        dial_ch = "◕"
-    else:
-        dial_ch = "●"
+    w_cells, h_cells = 6, 3
+    px_w, px_h = w_cells * 2, h_cells * 4
+    cx, cy = (px_w - 1) / 2.0, (px_h - 1) / 2.0
+    r_outer = min(cx, cy) + 0.2
+    r_track_in = r_outer - 0.85
+    r_fill_in = r_outer - (2.35 if prominent else 2.15)
+    dot_bits = (
+        (0, 0, 0x01), (0, 1, 0x02), (0, 2, 0x04), (0, 3, 0x40),
+        (1, 0, 0x08), (1, 1, 0x10), (1, 2, 0x20), (1, 3, 0x80),
+    )
 
-    # Segmented diamond geometric gauge (Option B + C) with half-step precision (◈)
-    exact_cells = (pct_clamped / 100.0) * segments
-    full_cells = int(exact_cells)
-    rem = exact_cells - full_cells
-    has_half = (rem >= 0.35) and (full_cells < segments)
-    if rem >= 0.80 and full_cells < segments:
-        full_cells += 1
-        has_half = False
-    empty_cells = max(0, segments - full_cells - (1 if has_half else 0))
+    track_rgb = PALETTE["dark_indigo"] if prominent else PALETTE["dim_track"]
+    rows: list[str] = []
+    for cy_c in range(h_cells):
+        parts: list[str] = []
+        for cx_c in range(w_cells):
+            if cy_c == 1 and 1 <= cx_c <= 4:
+                ch = center_txt[cx_c - 1]
+                col = PALETTE["muted"] if pct is None else pct_rgb
+                parts.append(stylist.paint(ch, col, bold=(pct is not None)))
+                continue
 
-    glyph_parts = []
-    if stylist.color_mode == "truecolor":
-        for i in range(full_cells):
-            rgb = sample_spectrum(i / max(1, segments - 1), stops)
-            glyph_parts.append(stylist.fg(rgb, bold=True) + "◆")
-        if has_half:
-            rgb = sample_spectrum(full_cells / max(1, segments - 1), stops)
-            glyph_parts.append(stylist.fg(rgb, bold=False) + "◈")
-        if empty_cells > 0:
-            glyph_parts.append(stylist.fg(PALETTE["dim_track"]) + ("◇" * empty_cells))
-        glyph_parts.append(stylist.rst())
-        gauge = "".join(glyph_parts)
-    else:
-        filled_s = ("◆" * full_cells) + ("◈" if has_half else "")
-        gauge = stylist.paint(filled_s, dial_col, bold=True) + stylist.paint("◇" * empty_cells, PALETTE["dim_track"])
+            mask = 0
+            filled_hits = 0
+            cell_ang_sum = 0.0
+            for dx, dy, bit in dot_bits:
+                x = cx_c * 2 + dx
+                y = cy_c * 4 + dy
+                dist = math.hypot(x - cx, y - cy)
+                ang = (math.atan2(x - cx, -(y - cy)) / (2.0 * math.pi)) % 1.0
+                is_filled = (pct is not None) and (pct_val >= 99.5 or (pct_val > 0.0 and ang <= pct_val / 100.0))
+                if is_filled and (r_fill_in <= dist <= r_outer):
+                    mask |= bit
+                    filled_hits += 1
+                    cell_ang_sum += ang
+                elif (not is_filled) and (r_track_in <= dist <= r_outer):
+                    mask |= bit
 
-    dial_str = stylist.paint(dial_ch, dial_col, bold=True)
-    pct_str = stylist.paint(f"{int(round(pct_clamped)):3d}%", pct_col, bold=True)
-    meter = f"{dial_str} {gauge}  {pct_str}"
-    if detail:
-        sep = stylist.paint("·", PALETTE["rule"])
-        meter = f"{meter} {sep} {detail}"
-    return meter
+            if mask == 0:
+                parts.append(" ")
+            elif filled_hits > 0:
+                avg_ang = cell_ang_sum / filled_hits
+                t_col = min(1.0, (avg_ang / max(0.01, pct_val / 100.0)) * 0.75 + (pct_val / 100.0) * 0.25)
+                rgb = sample_spectrum(t_col, stops)
+                parts.append(stylist.paint(chr(0x2800 + mask), rgb, bold=True))
+            else:
+                parts.append(stylist.paint(chr(0x2800 + mask), track_rgb, bold=False))
+        rows.append("".join(parts))
+
+    lbl_col = PALETTE["cyan"] if prominent else accent_rgb
+    rows.append(stylist.paint(lbl_txt, lbl_col, bold=True))
+    return rows
 
 
-def clean_theme_name(raw: str) -> str:
-    if not raw:
-        return ""
-    parts = [p.strip() for p in raw.split(",")]
-    gtk_parts = [p for p in parts if "GTK" in p]
-    picked = gtk_parts[0] if gtk_parts else parts[-1]
-    return re.sub(r"\s*\[.*?\]", "", picked).strip()
+def render_circular_gauge_cluster(
+    gauges: list[tuple[str, float | None, str, bool]],
+    avail_w: int,
+    stylist: Stylist,
+    indent: str = "  ",
+) -> list[str]:
+    """Arrange consistent circular gauges horizontally (wrapping cleanly if needed)."""
+    if not gauges:
+        return []
+    blocks = [render_circular_gauge(pct, lbl, stylist, kind=kind, prominent=prom) for lbl, pct, kind, prom in gauges]
+    blk_w = max(vis_width(b[0]) for b in blocks)
+    indent_w = vis_width(indent)
+    usable = max(blk_w, avail_w - indent_w)
+
+    # Fit as many gauges per row as possible with >=2 spaces gap
+    per_row = len(blocks)
+    while per_row > 1 and (per_row * blk_w + (per_row - 1) * 2) > usable:
+        per_row -= 1
+
+    out: list[str] = []
+    for start in range(0, len(blocks), per_row):
+        chunk = blocks[start : start + per_row]
+        if len(chunk) > 1:
+            gap_w = min(5, max(2, (usable - len(chunk) * blk_w) // max(1, len(chunk) - 1)))
+        else:
+            gap_w = 0
+        gap = " " * gap_w
+        for r in range(4):
+            out.append(indent + gap.join(pad_vis(b[r], blk_w) for b in chunk))
+        if start + per_row < len(blocks):
+            out.append("")
+    return out
 
 
 def extract_data(ff_json: list[dict]) -> dict:
@@ -580,17 +614,9 @@ def extract_data(ff_json: list[dict]) -> dict:
     return data
 
 
-def detect_session_label() -> str:
-    if os.environ.get("SSH_TTY") or os.environ.get("SSH_CONNECTION"):
-        return "SSH / REMOTE"
-    if sys.stdout.isatty():
-        return "LOCAL / INTERACTIVE"
-    return "LOCAL / PIPE"
-
-
 def probe_network_details(ifname: str) -> tuple[str, str]:
     if not ifname:
-        return ("No active link", "OFFLINE")
+        return ("No active link", "DISCONNECTED")
 
     operstate = "unknown"
     op_path = f"/sys/class/net/{ifname}/operstate"
@@ -610,10 +636,10 @@ def probe_network_details(ifname: str) -> tuple[str, str]:
                         link_val = float(cols[2].rstrip("."))
                         sig_dbm = int(float(cols[3].rstrip(".")))
                         pct = max(0, min(100, int(round(link_val / 70.0 * 100.0))))
-                        return (f"CONNECTED · {pct}% ({sig_dbm} dBm)", "ONLINE")
+                        return (f"WIFI {pct}% ({sig_dbm} dBm)", "ONLINE")
         except (OSError, ValueError, IndexError):
             pass
-        return ("CONNECTED", "ONLINE" if operstate == "up" else operstate.upper())
+        return ("WIFI UP" if operstate == "up" else operstate.upper(), "ONLINE" if operstate == "up" else "DISCONNECTED")
 
     speed_path = f"/sys/class/net/{ifname}/speed"
     if os.path.isfile(speed_path):
@@ -621,61 +647,95 @@ def probe_network_details(ifname: str) -> tuple[str, str]:
             with open(speed_path, "r", encoding="utf-8") as fh:
                 spd = int(fh.read().strip())
                 if spd > 0:
-                    return (f"CONNECTED · {spd} Mbps", "ONLINE" if operstate == "up" else operstate.upper())
+                    return (f"LINK {spd} Mbps", "ONLINE" if operstate == "up" else "DISCONNECTED")
         except (OSError, ValueError):
             pass
 
-    return (operstate.upper(), "ONLINE" if operstate == "up" else operstate.upper())
+    return (operstate.upper(), "ONLINE" if operstate == "up" else "DISCONNECTED")
 
 
-def probe_dev_tools(max_items: int = 6) -> str:
-    candidates = [
-        ("python3", f"python {sys.version_info.major}.{sys.version_info.minor}"),
-        ("go", "go"),
-        ("rustc", "rust"),
-        ("node", "node"),
-        ("gcc", "gcc"),
-        ("git", "git"),
-        ("docker", "docker"),
-        ("nmap", "nmap"),
-        ("msfconsole", "msf"),
-    ]
-    found = [label for binary, label in candidates if shutil.which(binary)]
-    if not found:
-        return "Standard POSIX"
-    return " · ".join(found[:max_items])
+def probe_thermal_c() -> float | None:
+    tz_root = "/sys/class/thermal"
+    if not os.path.isdir(tz_root):
+        return None
+    try:
+        zones = sorted(z for z in os.listdir(tz_root) if z.startswith("thermal_zone"))
+    except OSError:
+        return None
+    preferred: list[float] = []
+    fallback: list[float] = []
+    for z in zones:
+        tp = os.path.join(tz_root, z, "temp")
+        ty = os.path.join(tz_root, z, "type")
+        if not os.path.isfile(tp):
+            continue
+        try:
+            with open(tp, "r", encoding="utf-8") as fh:
+                val = float(fh.read().strip()) / 1000.0
+            if not (5.0 <= val <= 125.0):
+                continue
+            ztype = ""
+            if os.path.isfile(ty):
+                with open(ty, "r", encoding="utf-8") as fh:
+                    ztype = fh.read().strip().lower()
+            if any(k in ztype for k in ("x86_pkg", "k10temp", "tctl", "cpu", "core", "acpitz")):
+                preferred.append(val)
+            else:
+                fallback.append(val)
+        except (OSError, ValueError):
+            pass
+    if preferred:
+        return preferred[0]
+    if fallback:
+        return fallback[0]
+    return None
 
 
-def build_console_panel(data: dict, panel_w: int, stylist: Stylist, show_ip: bool) -> list[str]:
-    """Build the unified information panel with ONE FIXED SEPARATOR COLUMN across all sections."""
+def _fmt_bps(bps: float) -> str:
+    bps = max(0.0, float(bps))
+    if bps < 1024.0:
+        return f"{int(round(bps))} B/s"
+    kbps = bps / 1024.0
+    if kbps < 1024.0:
+        return f"{kbps:.1f} KB/s"
+    mbps = kbps / 1024.0
+    if mbps < 100.0:
+        return f"{mbps:.2f} MB/s"
+    return f"{mbps:.1f} MB/s"
+
+
+def build_console_panel(
+    data: dict,
+    panel_w: int,
+    stylist: Stylist,
+    show_ip: bool,
+    live: dict | None = None,
+    compact_rows: bool = False,
+) -> list[str]:
+    """Build consolidated 3-section console (SYSTEM, HARDWARE, NETWORK) with bold titles/labels."""
     ic = ICONS[stylist.icon_mode]
-    hz = "-" if stylist.ascii_mode else "─"
-    heavy_hz = "=" if stylist.ascii_mode else "━"
-    vsep_ch = "|" if stylist.ascii_mode else "│"
+    asc = stylist.ascii_mode
+    vsep_ch = "|" if asc else "│"
 
-    lbl_col = PALETTE["muted"]
+    lbl_col = PALETTE["light_gray"]
     val_col = PALETTE["white"]
     sec_val_col = PALETTE["light_gray"]
-    rule_col = PALETTE["rule"]
+    lv = live or {}
 
-    # Collect live telemetry
+    # Identity
     title_res = data.get("Title", {})
-    user = title_res.get("userName") or os.environ.get("USER", "user")
+    user = title_res.get("userName") or os.environ.get("USER", "kali")
     host_name = title_res.get("hostName") or os.uname().nodename
     uid = title_res.get("userId", 1000)
 
+    # SYSTEM
     os_res = data.get("OS", {})
-    os_name = os_res.get("prettyName") or os_res.get("name") or "Linux"
+    os_name = os_res.get("prettyName") or os_res.get("name") or "Kali GNU/Linux"
     kern_res = data.get("Kernel", {})
-    kern_rel = kern_res.get("release", "")
-    kern_arch = kern_res.get("architecture", "")
+    kern_rel = kern_res.get("release", os.uname().release)
+    kern_arch = kern_res.get("architecture", os.uname().machine)
     kern_str = f"{kern_res.get('name', 'Linux')} {kern_rel}".strip()
     os_disp = f"{os_name} ({kern_arch})" if kern_arch else os_name
-
-    up_str = format_uptime(data.get("Uptime", {}).get("uptime", 0))
-    host_res = data.get("Host", {})
-    host_model = " ".join(x for x in [host_res.get("family", ""), host_res.get("name", "")] if x).strip() or host_res.get("vendor", "Generic Host")
-    up_disp = f"{up_str} · {host_model}" if panel_w >= 54 else up_str
 
     wm_res = data.get("WM", {})
     de_res = data.get("DE", {})
@@ -691,254 +751,255 @@ def build_console_panel(data: dict, panel_w: int, stylist: Stylist, show_ip: boo
     sh_ver = sh_res.get("version", "")
     user_shell = title_res.get("userShell") or os.environ.get("SHELL", "")
     user_shell_name = os.path.basename(user_shell) if user_shell else ""
-    if sh_name in ("sh", "dash") and user_shell_name and user_shell_name != sh_name:
+    if (sh_name in ("sh", "dash", "tui.py", "python3") or sh_name.endswith(".py")) and user_shell_name:
         sh_str = user_shell_name
     else:
         sh_str = f"{sh_name} {sh_ver}".strip()
 
+    up_ms = (lv.get("uptime_sec", 0) * 1000) if lv.get("uptime_sec") else data.get("Uptime", {}).get("uptime", 0)
+    up_str = format_uptime(up_ms)
+
+    # HARDWARE
     cpu_res = data.get("CPU", {})
     cpu_base = (cpu_res.get("cpu") or "Unknown CPU").replace("(R)", "").replace("(TM)", "").replace("  ", " ").strip()
-    cores_l = cpu_res.get("cores", {}).get("logical")
-    cpu_name = f"{cpu_base} ({cores_l}c)" if (cores_l and panel_w >= 58) else cpu_base
-    cpu_usage_list = data.get("CPUUsage", [])
-    cpu_pct = None
-    if isinstance(cpu_usage_list, list) and cpu_usage_list:
-        vals = [float(v) for v in cpu_usage_list if isinstance(v, (int, float))]
-        if vals:
-            cpu_pct = sum(vals) / len(vals)
+    cores_l = cpu_res.get("cores", {}).get("logical") or os.cpu_count()
+    cpu_pct = lv.get("cpu_pct")
+    if cpu_pct is None:
+        cpu_usage_list = data.get("CPUUsage", [])
+        if isinstance(cpu_usage_list, list) and cpu_usage_list:
+            vals = [float(v) for v in cpu_usage_list if isinstance(v, (int, float))]
+            if vals:
+                cpu_pct = sum(vals) / len(vals)
+    cpu_name = f"{cpu_base} ({cores_l}c)" if (cores_l and panel_w >= 54) else cpu_base
+    cpu_disp = f"{cpu_name} · {float(cpu_pct):.1f}%" if cpu_pct is not None else cpu_name
 
     gpu_list = data.get("GPU", [])
-    gpu_str = "None detected"
-    gpu_active = False
+    gpu_name = "Integrated / Unknown"
     if isinstance(gpu_list, list) and gpu_list:
         g0 = gpu_list[0]
-        gpu_str = " ".join(x for x in [g0.get("vendor", ""), g0.get("name", "")] if x).strip() or "GPU"
-        gpu_active = True
+        gpu_name = " ".join(x for x in [g0.get("vendor", ""), g0.get("name", "")] if x).strip() or "GPU"
+    gpu_util = lv.get("gpu_util_pct")
+    gpu_freq = lv.get("gpu_freq_mhz")
+    gpu_max = lv.get("gpu_max_mhz")
+    gpu_vram_u = lv.get("gpu_vram_used")
+    gpu_vram_t = lv.get("gpu_vram_tot")
+    gpu_temp = lv.get("gpu_temp_c")
+    gpu_extras: list[str] = []
+    if gpu_util is not None:
+        gpu_extras.append(f"{gpu_util:.0f}%")
+    if gpu_vram_u is not None and gpu_vram_t:
+        gpu_extras.append(f"VRAM {format_bytes(gpu_vram_u)}/{format_bytes(gpu_vram_t)}")
+    if gpu_freq is not None:
+        gpu_extras.append(f"{gpu_freq}/{gpu_max} MHz" if gpu_max else f"{gpu_freq} MHz")
+    if gpu_temp is not None:
+        gpu_extras.append(f"{gpu_temp:.0f}°C")
+    gpu_disp = f"{gpu_name} · {' · '.join(gpu_extras)}" if gpu_extras else gpu_name
 
-    mem_res = data.get("Memory", {})
-    mem_tot = mem_res.get("total", 0) or 0
-    mem_used = mem_res.get("used", 0) or 0
+    mem_used = lv.get("mem_used") or data.get("Memory", {}).get("used", 0) or 0
+    mem_tot = lv.get("mem_tot") or data.get("Memory", {}).get("total", 0) or 0
     mem_pct = (mem_used / mem_tot * 100.0) if mem_tot > 0 else 0.0
-    mem_txt = f"{format_bytes(mem_used)} / {format_bytes(mem_tot)}" if mem_tot > 0 else "N/A"
+    ram_disp = f"{format_bytes(mem_used)} / {format_bytes(mem_tot)} ({mem_pct:.0f}%)" if mem_tot > 0 else "N/A"
 
-    swap_list = data.get("Swap", [])
-    swap_used = sum((s.get("used", 0) or 0) for s in swap_list) if isinstance(swap_list, list) else 0
-    swap_tot = sum((s.get("total", 0) or 0) for s in swap_list) if isinstance(swap_list, list) else 0
+    swap_used = lv.get("swap_used", 0)
+    swap_tot = lv.get("swap_tot", 0)
+    if swap_tot == 0 and isinstance(data.get("Swap"), list) and data["Swap"]:
+        swap_used = sum((s.get("used", 0) or 0) for s in data["Swap"])
+        swap_tot = sum((s.get("total", 0) or 0) for s in data["Swap"])
     swap_pct = (swap_used / swap_tot * 100.0) if swap_tot > 0 else 0.0
-    swap_txt = f"{format_bytes(swap_used)} / {format_bytes(swap_tot)}" if swap_tot > 0 else "Disabled"
+    swap_disp = f"{format_bytes(swap_used)} / {format_bytes(swap_tot)} ({swap_pct:.0f}%)" if swap_tot > 0 else "Disabled"
 
-    disk_list = data.get("Disk", [])
-    root_disk = next((d for d in disk_list if d.get("mountpoint") == "/"), disk_list[0]) if isinstance(disk_list, list) and disk_list else None
-    d_tot = d_used = 0
-    d_pct = 0.0
-    d_txt = ""
-    if root_disk:
-        b = root_disk.get("bytes", {})
+    d_used = lv.get("disk_used", 0)
+    d_tot = lv.get("disk_tot", 0)
+    d_avail = lv.get("disk_avail", 0)
+    d_pct = lv.get("disk_pct", 0.0)
+    if d_tot == 0 and isinstance(data.get("Disk"), list) and data["Disk"]:
+        rd = next((d for d in data["Disk"] if d.get("mountpoint") == "/"), data["Disk"][0])
+        b = rd.get("bytes", {})
         d_tot = b.get("total", 0) or 0
-        d_free = b.get("free", 0) or 0
-        d_used = max(0, d_tot - d_free)
+        d_avail = b.get("free", 0) or 0
+        d_used = max(0, d_tot - d_avail)
         d_pct = (d_used / d_tot * 100.0) if d_tot > 0 else 0.0
-        fs_type = root_disk.get("filesystem", "")
-        d_txt = f"{format_bytes(d_used)} / {format_bytes(d_tot)}" + (f" · {fs_type}" if fs_type and panel_w >= 62 else "")
+    disk_disp = f"{format_bytes(d_used)} / {format_bytes(d_tot)} ({d_pct:.0f}% · {format_bytes(d_avail)} free)" if d_tot > 0 else "N/A"
 
-    bat_list = data.get("Battery", [])
-    bat_cap = None
-    bat_st = ""
-    if isinstance(bat_list, list) and bat_list:
-        b0 = bat_list[0]
+    temp_c = lv.get("temp_c")
+    if temp_c is None:
+        temp_c = probe_thermal_c()
+    bat_cap = lv.get("bat_cap")
+    bat_st = lv.get("bat_status", "")
+    if bat_cap is None and isinstance(data.get("Battery"), list) and data["Battery"]:
+        b0 = data["Battery"][0]
         bat_cap = float(b0.get("capacity") or 0.0)
         bat_st = ", ".join(b0.get("status", [])) or "Present"
-
-    lip_list = data.get("LocalIp", [])
-    ifname = ""
-    ipv4 = ""
-    conn_desc = ""
-    net_state = "OFFLINE"
-    if isinstance(lip_list, list) and lip_list:
-        iface = next((x for x in lip_list if x.get("defaultRoute")), lip_list[0])
-        ifname = iface.get("name", "eth0")
-        ipv4 = iface.get("ipv4", "")
-        conn_desc, net_state = probe_network_details(ifname)
-
-    term_res = data.get("Terminal", {})
-    term_name = term_res.get("prettyName") or term_res.get("processName") or ""
-    if term_name in ("kalifastfetch", "sh", "dash", ""):
-        term_name = os.environ.get("TERM_PROGRAM") or os.environ.get("TERM", "tty")
-    disp_list = data.get("Display", [])
-    disp_str = ""
-    if isinstance(disp_list, list) and disp_list:
-        out_d = disp_list[0].get("output", {})
-        dw, dh, dhz = out_d.get("width"), out_d.get("height"), out_d.get("refreshRate")
-        if dw and dh:
-            hz_txt = f" @ {int(round(dhz))}Hz" if dhz else ""
-            disp_str = f"{dw}x{dh}{hz_txt}"
-    term_disp = f"{term_name} · {disp_str}" if disp_str else term_name
-
-    gtk_theme = clean_theme_name(data.get("Theme", {}).get("theme2") or data.get("Theme", {}).get("theme1", ""))
-    icon_theme = clean_theme_name(data.get("Icons", {}).get("icons2") or data.get("Icons", {}).get("icons1", ""))
-    theme_disp = " · ".join(x for x in [gtk_theme, icon_theme] if x) or "Default"
-    pkgs_all = data.get("Packages", {}).get("all")
-    pkg_str = f"{pkgs_all} installed" if pkgs_all is not None else "Unknown"
-
-    # 1. Measure maximum label display width across EVERY row in the entire panel
-    active_labels = [
-        "OS", "Kernel", "Uptime", "Desktop", "Shell",
-        "CPU", "GPU", "Memory", "Swap",
-        "Interface", "IP Address", "Wi-Fi",
-        "Terminal", "Theme", "Packages", "Toolchain",
-    ]
-    if cpu_pct is not None:
-        active_labels.append("CPU Load")
-    if root_disk:
-        active_labels.append("Storage")
+    env_hw_parts: list[str] = []
+    if temp_c is not None:
+        env_hw_parts.append(f"{temp_c:.1f}°C")
     if bat_cap is not None:
-        active_labels.append("Power")
+        env_hw_parts.append(f"Battery {bat_cap:.0f}% ({bat_st or 'Present'})")
+    power_disp = " · ".join(env_hw_parts)
 
-    max_label_w = max(vis_width(lbl) for lbl in active_labels)
-    # Fixed column geometry:
-    #   "  " (2) + [icon + "  " (3, or 0 in ASCII)] + padded_label(max_label_w) + "  " (2) + "│" (1) + " " (1)
-    icon_slot_w = 0 if stylist.ascii_mode else 3
-    sep_col = 2 + icon_slot_w + max_label_w + 2
-    val_start = sep_col + 2  # "│ "
-    avail_val_w = max(18, panel_w - val_start)
+    # NETWORK
+    ifname = lv.get("net_iface") or ""
+    net_conn = bool(lv.get("net_connected", False))
+    rx_bps = float(lv.get("net_rx_bps", 0.0))
+    tx_bps = float(lv.get("net_tx_bps", 0.0))
+    link_desc = lv.get("net_link_desc") or ""
+    ipv4 = ""
+    lip_list = data.get("LocalIp", [])
+    if isinstance(lip_list, list) and lip_list:
+        matched = next(
+            (x for x in lip_list if ifname and x.get("name") == ifname),
+            next((x for x in lip_list if x.get("defaultRoute")), lip_list[0]),
+        )
+        if not ifname:
+            ifname = matched.get("name", "")
+        ipv4 = matched.get("ipv4", "")
+    if ifname and not link_desc:
+        link_desc, status_word = probe_network_details(ifname)
+        net_conn = status_word == "ONLINE"
+    elif not link_desc:
+        link_desc = "ONLINE" if net_conn else "DISCONNECTED"
 
-    meter_segs = 10 if avail_val_w >= 40 else (8 if avail_val_w >= 30 else 6)
-    if avail_val_w < 44 and gtk_theme:
-        theme_disp = gtk_theme
-    if root_disk and avail_val_w < 42:
-        d_txt = f"{format_bytes(d_used)} / {format_bytes(d_tot)}"
+    # Unified fixed separator column across all rows
+    all_labels = [
+        "OS", "Kernel", "Desktop", "Shell", "Uptime",
+        "CPU", "GPU", "RAM", "Swap", "Storage",
+        "Interface", "Status", "Download", "Upload", "IP",
+    ]
+    if compact_rows:
+        all_labels.append("Load")
+    if power_disp:
+        all_labels.append("Thermal" if temp_c is not None else "Power")
+    max_lbl_w = max(vis_width(lbl) for lbl in all_labels)
+    icon_slot_w = 0 if asc else 3
+    sep_col = 2 + icon_slot_w + max_lbl_w + 2
+    avail_val_w = max(18, panel_w - (sep_col + 2))
 
-    def format_row(glyph: str, label: str, val_styled: str, glyph_rgb=None, sep_rgb=None, badge_styled: str = "") -> str:
-        g_rgb = glyph_rgb or PALETTE["kali_blue"]
-        s_rgb = sep_rgb or PALETTE["midnight_blue"]
-        padded_lbl = pad_vis(label, max_label_w)
-        if stylist.ascii_mode:
-            prefix_left = f"  {stylist.paint(padded_lbl, lbl_col)}  "
+    def format_row(glyph: str, label: str, val_styled: str, g_rgb=None, s_rgb=None) -> str:
+        gr = g_rgb or PALETTE["kali_blue"]
+        sr = s_rgb or PALETTE["midnight_blue"]
+        padded_lbl = pad_vis(label, max_lbl_w)
+        if asc:
+            left_s = f"  {stylist.paint(padded_lbl, lbl_col, bold=True)}  "
         else:
-            g_w = vis_width(glyph)
-            g_pad = " " * max(1, icon_slot_w - g_w)
-            prefix_left = f"  {stylist.paint(glyph, g_rgb, bold=True)}{g_pad}{stylist.paint(padded_lbl, lbl_col)}  "
-
-        # Guarantee prefix_left occupies exactly `sep_col` terminal display cells
-        if vis_width(prefix_left) < sep_col:
-            prefix_left += " " * (sep_col - vis_width(prefix_left))
-        prefix = f"{prefix_left}{stylist.paint(vsep_ch, s_rgb)} "
-
-        if badge_styled:
-            b_vis = vis_width(badge_styled)
-            v_vis = vis_width(val_styled)
-            if v_vis + 2 + b_vis <= avail_val_w:
-                gap = avail_val_w - v_vis - b_vis
-                return f"{prefix}{val_styled}{' ' * gap}{badge_styled}"
-            max_v = max(8, avail_val_w - b_vis - 2)
-            v_plain = ANSI_RE.sub("", val_styled)
-            trunc = stylist.paint(truncate_plain(v_plain, max_v, not stylist.ascii_mode), val_col)
-            gap = max(1, avail_val_w - vis_width(trunc) - b_vis)
-            return f"{prefix}{trunc}{' ' * gap}{badge_styled}"
-
+            gw = vis_width(glyph)
+            gpad = " " * max(1, icon_slot_w - gw)
+            left_s = f"  {stylist.paint(glyph, gr, bold=True)}{gpad}{stylist.paint(padded_lbl, lbl_col, bold=True)}  "
+        if vis_width(left_s) < sep_col:
+            left_s += " " * (sep_col - vis_width(left_s))
+        prefix = f"{left_s}{stylist.paint(vsep_ch, sr)} "
         if vis_width(val_styled) > avail_val_w:
             v_plain = ANSI_RE.sub("", val_styled)
-            return f"{prefix}{stylist.paint(truncate_plain(v_plain, avail_val_w, not stylist.ascii_mode), val_col)}"
+            return f"{prefix}{stylist.paint(truncate_plain(v_plain, avail_val_w, not asc), val_col)}"
         return f"{prefix}{val_styled}"
 
-    def section_header(num: str, glyph: str, title: str, accent_glyph) -> list[str]:
-        if stylist.ascii_mode:
-            head = stylist.paint(f"  [{num}] {title}", PALETTE["kali_blue"], bold=True)
-            rule = f"  {stylist.paint(hz * max(10, panel_w - 2), rule_col)}"
-            return [head, rule]
-        # Luminous heading: dark indigo bracket -> vivid accent glyph -> shiny gradient title -> subtle dark rule
-        num_part = stylist.paint(f"[{num}]", PALETTE["violet"], bold=True)
-        g_part = stylist.paint(glyph, accent_glyph, bold=True)
+    def section_hdr(title: str, glyph: str, accent_rgb) -> str:
+        if asc:
+            return stylist.paint(f"  {title}", accent_rgb, bold=True)
+        g_part = stylist.paint(glyph, accent_rgb, bold=True)
         t_part = stylist.gradient_text(title, HEADING_STOPS, bold=True)
-        head_left = f"  {num_part} {g_part} {t_part}"
-        rem = max(4, panel_w - vis_width(head_left) - 1)
-        rule = stylist.gradient_text(hz * rem, [PALETTE["kali_blue"], PALETTE["dark_indigo"], PALETTE["rule"]])
-        return [f"{head_left} {rule}"]
+        return f"  {g_part} {t_part}"
 
-    # ── Masthead ─────────────────────────────────────────────────
-    priv_badge = (
-        stylist.paint("● ROOT", PALETTE["red"], bold=True)
-        if uid == 0
-        else stylist.paint("● AUTHENTICATED", PALETTE["green"], bold=True)
-    )
-    sess_badge = stylist.paint(detect_session_label(), lbl_col)
-    identity_left = (
+    lines: list[str] = []
+
+    # Clean masthead (negative space, no horizontal divider lines)
+    id_line = (
         "  "
         + stylist.paint(ic["user"] + " ", PALETTE["magenta"], bold=True)
         + stylist.paint(user, PALETTE["cyan"], bold=True)
-        + stylist.paint("@", lbl_col)
+        + stylist.paint("@", PALETTE["muted"])
         + stylist.paint(host_name, PALETTE["violet"], bold=True)
-        + (f"  {stylist.paint(vsep_ch, rule_col)}  {sess_badge}" if panel_w >= 62 else "")
+        + (f"  {stylist.paint('ROOT', PALETTE['crimson'], bold=True)}" if uid == 0 else "")
     )
-    r_pad = max(1, panel_w - vis_width(identity_left) - vis_width(priv_badge))
-    masthead = f"{identity_left}{' ' * r_pad}{priv_badge}" if panel_w >= 48 else identity_left
-    top_rule = "  " + stylist.gradient_text(heavy_hz * max(10, panel_w - 2), [PALETTE["deep_violet"], PALETTE["violet"], PALETTE["kali_blue"], PALETTE["cyan"]])
+    lines.append(id_line)
+    if not compact_rows:
+        lines.append("")
 
-    lines: list[str] = [masthead, top_rule, ""]
-
-    # ── [01] SYSTEM ──────────────────────────────────────────────
-    lines.extend(section_header("01", ic["system"], "SYSTEM", PALETTE["cyan"]))
+    # 1. SYSTEM
+    lines.append(section_hdr("SYSTEM", ic["system"], PALETTE["cyan"]))
     lines.append(format_row(ic["system"], "OS", stylist.paint(os_disp, val_col, bold=True), PALETTE["cyan"], PALETTE["kali_blue"]))
-    lines.append(format_row(ic["kernel"], "Kernel", stylist.paint(kern_str, val_col), PALETTE["kali_blue"], PALETTE["kali_blue"]))
-    lines.append(format_row(ic["uptime"], "Uptime", stylist.paint(up_disp, sec_val_col), PALETTE["violet"], PALETTE["dark_indigo"]))
-    lines.append(format_row(ic["desktop"], "Desktop", stylist.paint(de_wm, val_col), PALETTE["magenta"], PALETTE["dark_indigo"]))
-    lines.append(format_row(ic["shell"], "Shell", stylist.paint(sh_str, PALETTE["cyan"], bold=True), PALETTE["crimson"], PALETTE["kali_blue"]))
-    lines.append("")
+    lines.append(format_row(ic["kernel"], "Kernel", stylist.paint(kern_str, val_col), PALETTE["kali_blue"], PALETTE["midnight_blue"]))
+    lines.append(format_row(ic["desktop"], "Desktop", stylist.paint(de_wm, sec_val_col), PALETTE["violet"], PALETTE["dark_indigo"]))
+    lines.append(format_row(ic["shell"], "Shell", stylist.paint(sh_str, PALETTE["cyan"], bold=True), PALETTE["magenta"], PALETTE["kali_blue"]))
+    lines.append(format_row(ic["uptime"], "Uptime", stylist.paint(up_str, sec_val_col), PALETTE["kali_blue"], PALETTE["dark_indigo"]))
+    if not compact_rows:
+        lines.append("")
 
-    # ── [02] HARDWARE ────────────────────────────────────────────
-    lines.extend(section_header("02", ic["hardware"], "HARDWARE", PALETTE["violet"]))
-    lines.append(format_row(ic["cpu"], "CPU", stylist.paint(cpu_name, val_col), PALETTE["kali_blue"], PALETTE["kali_blue"], stylist.paint("ACTIVE", PALETTE["green"], bold=True) if panel_w >= 58 else ""))
-    if cpu_pct is not None:
-        lines.append(format_row(ic["cpu"], "CPU Load", render_diamond_meter(cpu_pct, meter_segs, stylist, "cpu"), PALETTE["violet"], PALETTE["dark_indigo"]))
-    lines.append(format_row(ic["gpu"], "GPU", stylist.paint(gpu_str, val_col), PALETTE["magenta"], PALETTE["dark_indigo"], stylist.paint("ACTIVE", PALETTE["green"], bold=True) if (gpu_active and panel_w >= 58) else ""))
-    lines.append(format_row(ic["ram"], "Memory", render_diamond_meter(mem_pct, meter_segs, stylist, "memory", detail=stylist.paint(mem_txt, sec_val_col)) if mem_tot > 0 else stylist.paint("N/A", lbl_col), PALETTE["cyan"], PALETTE["kali_blue"]))
-    lines.append(format_row(ic["ram"], "Swap", render_diamond_meter(swap_pct, meter_segs, stylist, "swap", detail=stylist.paint(swap_txt, sec_val_col)) if swap_tot > 0 else stylist.paint("Disabled", lbl_col), PALETTE["kali_blue"], PALETTE["dark_indigo"]))
-    if root_disk:
-        lines.append(format_row(ic["disk"], "Storage", render_diamond_meter(d_pct, meter_segs, stylist, "storage", detail=stylist.paint(d_txt, sec_val_col)), PALETTE["violet"], PALETTE["kali_blue"]))
-    if bat_cap is not None:
-        lines.append(format_row(ic["battery"], "Power", render_diamond_meter(bat_cap, meter_segs, stylist, "power", detail=stylist.paint(bat_st, sec_val_col)), PALETTE["cyan"], PALETTE["kali_blue"]))
-    lines.append("")
+    # 2. HARDWARE (all specs + reusable circular utilization gauges unified inside one section)
+    lines.append(section_hdr("HARDWARE", ic["hardware"], PALETTE["violet"]))
+    lines.append(format_row(ic["cpu"], "CPU", stylist.paint(cpu_disp, val_col), PALETTE["kali_blue"], PALETTE["kali_blue"]))
+    lines.append(format_row(ic["gpu"], "GPU", stylist.paint(gpu_disp, val_col if gpu_extras else sec_val_col), PALETTE["magenta"], PALETTE["dark_indigo"]))
+    lines.append(format_row(ic["ram"], "RAM", stylist.paint(ram_disp, PALETTE["cyan"] if mem_pct < 80 else PALETTE["yellow"], bold=True), PALETTE["cyan"], PALETTE["kali_blue"]))
+    lines.append(format_row(ic["swap"], "Swap", stylist.paint(swap_disp, sec_val_col), PALETTE["dark_purple"], PALETTE["dark_indigo"]))
+    lines.append(format_row(ic["disk"], "Storage", stylist.paint(disk_disp, sec_val_col), PALETTE["kali_blue"], PALETTE["midnight_blue"]))
+    if power_disp:
+        p_lbl = "Thermal" if temp_c is not None else "Power"
+        p_ic = ic["thermal"] if temp_c is not None else ic["battery"]
+        lines.append(format_row(p_ic, p_lbl, stylist.paint(power_disp, sec_val_col), PALETTE["violet"], PALETTE["dark_indigo"]))
 
-    # ── [03] NETWORK ─────────────────────────────────────────────
-    lines.extend(section_header("03", ic["network"], "NETWORK", PALETTE["magenta"]))
-    if ifname:
-        state_col = PALETTE["green"] if net_state == "ONLINE" else PALETTE["yellow"]
-        iface_val = f"{stylist.paint(ifname, PALETTE['cyan'], bold=True)} {stylist.paint('·', rule_col)} {stylist.paint(net_state, state_col, bold=True)}"
-        ip_disp = stylist.paint(ipv4, PALETTE["cyan"], bold=True) if (show_ip and ipv4) else stylist.paint("IP REDACTED (--show-ip)", lbl_col)
-        link_col = PALETTE["green"] if "CONNECTED" in conn_desc else PALETTE["yellow"]
-        lines.append(format_row(ic["iface"], "Interface", iface_val, PALETTE["cyan"], PALETTE["kali_blue"]))
-        lines.append(format_row(ic["ip"], "IP Address", ip_disp, PALETTE["violet"], PALETTE["dark_indigo"]))
-        lines.append(format_row(ic["wifi"], "Wi-Fi", stylist.paint(conn_desc, link_col, bold=True), PALETTE["magenta"], PALETTE["kali_blue"]))
-    else:
-        lines.append(format_row(ic["iface"], "Interface", stylist.paint("No active default route", sec_val_col), PALETTE["crimson"], PALETTE["dark_indigo"], stylist.paint("OFFLINE", PALETTE["yellow"], bold=True)))
-    lines.append("")
-
-    # ── [04] ENVIRONMENT ─────────────────────────────────────────
-    lines.extend(section_header("04", ic["env"], "ENVIRONMENT", PALETTE["crimson"]))
-    lines.append(format_row(ic["term"], "Terminal", stylist.paint(term_disp, val_col), PALETTE["kali_blue"], PALETTE["kali_blue"]))
-    lines.append(format_row(ic["theme"], "Theme", stylist.paint(theme_disp, sec_val_col), PALETTE["violet"], PALETTE["dark_indigo"]))
-    lines.append(format_row(ic["packages"], "Packages", stylist.paint(pkg_str, val_col), PALETTE["magenta"], PALETTE["dark_indigo"]))
-    lines.append(format_row(ic["env"], "Toolchain", stylist.paint(probe_dev_tools(4 if avail_val_w < 42 else 6), PALETTE["cyan"]), PALETTE["cyan"], PALETTE["kali_blue"]))
-    lines.append("")
-
-    # ── Coordinated Spectrum Footer ──────────────────────────────
-    swatches = [
-        PALETTE["deep_violet"],
-        PALETTE["dark_purple"],
-        PALETTE["dark_indigo"],
-        PALETTE["midnight_blue"],
-        PALETTE["kali_blue"],
-        PALETTE["cyan"],
-        PALETTE["magenta"],
-        PALETTE["crimson"],
+    gauges: list[tuple[str, float | None, str, bool]] = [
+        ("RAM", mem_pct if mem_tot > 0 else None, "memory", True),
+        ("CPU", float(cpu_pct) if cpu_pct is not None else None, "cpu", False),
     ]
-    dots = " ".join(stylist.paint(ic["dot"], c, bold=True) for c in swatches)
-    tag = stylist.gradient_text("KALI // WORKSTATION V3", [PALETTE["violet"], PALETTE["kali_blue"], PALETTE["cyan"]], bold=True)
-    left_foot = f"  {stylist.paint(heavy_hz * 2, PALETTE['dark_purple'])} {dots} "
-    right_foot = f" {tag} {stylist.paint(heavy_hz * 2, PALETTE['cyan'])}"
-    mid_len = max(2, panel_w - vis_width(left_foot) - vis_width(right_foot))
-    mid_rule = stylist.gradient_text(heavy_hz * mid_len, [PALETTE["dark_indigo"], PALETTE["kali_blue"], PALETTE["violet"]])
-    lines.append(f"{left_foot}{mid_rule}{right_foot}")
+    if gpu_util is not None:
+        gauges.append(("GPU", float(gpu_util), "gpu", False))
+    if swap_tot > 0:
+        gauges.append(("SWAP", swap_pct, "swap", False))
+    if d_tot > 0:
+        gauges.append(("DISK", d_pct, "storage", False))
+    if bat_cap is not None and len(gauges) < 5:
+        gauges.append(("PWR", bat_cap, "power", False))
+
+    if not compact_rows:
+        lines.append("")
+    if compact_rows:
+        # Use 1-row Unicode circular dials when terminal height is tight (<30 rows) so zero rows clip
+        g_parts = []
+        for lbl, pct, kind, prom in gauges:
+            if pct is None:
+                continue
+            _stops, accent_rgb, pct_rgb = metric_palette(kind, pct)
+            if asc:
+                dial = "(*)" if pct >= 88 else ("(o)" if pct >= 50 else ("(.)" if pct >= 15 else "( )"))
+            else:
+                dial = "○" if pct <= 4 else ("◔" if pct <= 32 else ("◑" if pct <= 62 else ("◕" if pct <= 90 else "●")))
+            g_parts.append(
+                f"{stylist.paint(dial, accent_rgb, bold=True)} {stylist.paint(lbl, PALETTE['cyan'] if prom else PALETTE['light_gray'], bold=True)} {stylist.paint(f'{int(round(pct))}%', pct_rgb, bold=True)}"
+            )
+        if g_parts:
+            # Fit within avail_val_w without truncating gauge percentage
+            joined = ""
+            for gp in g_parts:
+                cand = f"{joined}  {gp}" if joined else gp
+                if vis_width(cand) <= avail_val_w:
+                    joined = cand
+                else:
+                    break
+            lines.append(format_row(ic["ram"], "Load", joined or g_parts[0], PALETTE["cyan"], PALETTE["kali_blue"]))
+    else:
+        lines.extend(render_circular_gauge_cluster(gauges, panel_w, stylist, indent="  "))
+        lines.append("")
+
+    # 3. NETWORK
+    lines.append(section_hdr("NETWORK", ic["network"], PALETTE["magenta"]))
+    if net_conn and ifname:
+        iface_val = stylist.paint(ifname, PALETTE["cyan"], bold=True)
+        st_val = stylist.paint(f"ONLINE · {link_desc}", PALETTE["green"], bold=True)
+        dl_val = stylist.paint(_fmt_bps(rx_bps), PALETTE["cyan"], bold=True)
+        ul_val = stylist.paint(_fmt_bps(tx_bps), PALETTE["violet"], bold=True)
+        ip_val = stylist.paint(ipv4, PALETTE["white"], bold=True) if (show_ip and ipv4) else stylist.paint("REDACTED (--show-ip)", PALETTE["muted"])
+    else:
+        iface_val = stylist.paint(ifname or "none", PALETTE["muted"])
+        st_val = stylist.paint("DISCONNECTED", PALETTE["crimson"], bold=True)
+        dl_val = stylist.paint("0 B/s", PALETTE["muted"])
+        ul_val = stylist.paint("0 B/s", PALETTE["muted"])
+        ip_val = stylist.paint("N/A", PALETTE["muted"])
+
+    lines.append(format_row(ic["iface"], "Interface", iface_val, PALETTE["cyan"], PALETTE["kali_blue"]))
+    lines.append(format_row(ic["wifi"], "Status", st_val, PALETTE["magenta"], PALETTE["dark_indigo"]))
+    lines.append(format_row(ic["download"], "Download", dl_val, PALETTE["cyan"], PALETTE["midnight_blue"]))
+    lines.append(format_row(ic["upload"], "Upload", ul_val, PALETTE["violet"], PALETTE["dark_indigo"]))
+    lines.append(format_row(ic["ip"], "IP", ip_val, PALETTE["kali_blue"], PALETTE["kali_blue"]))
+
     return lines
 
 
@@ -975,13 +1036,13 @@ def main() -> int:
     if dragon_raw and dragon_w > 0:
         dragon_raw = [ln.ljust(dragon_w, "\u2800") for ln in dragon_raw]
 
-    # Top vertical padding: one completely empty line before first visible element
+    # Top vertical breathing padding
     sys.stdout.write("\n")
 
     if dragon_raw and layout in ("full", "compact"):
-        gap = 3 if cols >= (dragon_w + 68) else 2
+        gap = 4 if cols >= (dragon_w + 72) else 3
         avail_panel = cols - dragon_w - gap - 2
-        if avail_panel < 46:
+        if avail_panel < 44:
             layout = "top"
         else:
             panel_w = min(72, avail_panel)
@@ -991,43 +1052,43 @@ def main() -> int:
             p_top_pad = max(0, (len(dragon_colored) - len(dash_lines)) // 2)
             total_h = max(len(dragon_colored) + d_top_pad, len(dash_lines) + p_top_pad)
             blank_d = "\u2800" * dragon_w
-            left_gap = " " * max(1, gap // 2)
-            right_gap = " " * max(1, gap - len(left_gap))
+            neg_gap = " " * gap
+            comp_lines: list[str] = []
             for row_idx in range(total_h):
                 d_idx = row_idx - d_top_pad
                 p_idx = row_idx - p_top_pad
                 left_s = dragon_colored[d_idx] if 0 <= d_idx < len(dragon_colored) else blank_d
                 right_s = dash_lines[p_idx] if 0 <= p_idx < len(dash_lines) else ""
-                if 0 <= p_idx < len(dash_lines):
-                    spine_rgb = sample_spectrum(p_idx / max(1, len(dash_lines) - 1), SPINE_STOPS)
-                    spine = stylist.paint("│" if not stylist.ascii_mode else "|", spine_rgb)
-                    if right_s:
-                        sys.stdout.write(f" {left_s}{left_gap}{spine}{right_gap}{right_s}\n")
-                    else:
-                        sys.stdout.write(f" {left_s}{left_gap}{spine}\n")
+                if right_s:
+                    comp_lines.append(f"{left_s}{neg_gap}{right_s}")
                 else:
-                    sys.stdout.write(f" {left_s}\n")
-            # Bottom vertical padding: one completely empty line after last visible element
+                    comp_lines.append(left_s)
+            comp_w = max((vis_width(ln) for ln in comp_lines), default=0)
+            left_margin = " " * max(1, (cols - comp_w) // 2)
+            for ln in comp_lines:
+                sys.stdout.write(f"{left_margin}{ln}\n")
             sys.stdout.write("\n")
             return 0
 
     if dragon_raw and layout == "top":
         dragon_colored = colorize_dragon(dragon_raw, logo_scheme, stylist)
         panel_w = min(76, max(38, cols - 2))
-        pad_d = " " * max(1, (panel_w - dragon_w) // 2)
+        pad_d = " " * max(1, (cols - dragon_w) // 2)
         for ln in dragon_colored:
             sys.stdout.write(f"{pad_d}{ln}\n")
         sys.stdout.write("\n")
         dash_lines = build_console_panel(data, panel_w, stylist, show_ip)
+        pad_p = " " * max(1, (cols - panel_w) // 2)
         for ln in dash_lines:
-            sys.stdout.write(f" {ln}\n")
+            sys.stdout.write(f"{pad_p}{ln}\n")
         sys.stdout.write("\n")
         return 0
 
     panel_w = min(76, max(38, cols - 2))
     dash_lines = build_console_panel(data, panel_w, stylist, show_ip)
+    pad_p = " " * max(1, (cols - panel_w) // 2)
     for ln in dash_lines:
-        sys.stdout.write(f" {ln}\n")
+        sys.stdout.write(f"{pad_p}{ln}\n")
     sys.stdout.write("\n")
     return 0
 
