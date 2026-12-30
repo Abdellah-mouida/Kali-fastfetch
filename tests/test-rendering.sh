@@ -21,13 +21,13 @@ assert_ok() {
   fi
 }
 
-# 1. Single fastfetch entrypoint, V3 version, & recursion-safe native pass-through
+# 1. Single fastfetch entrypoint, V3.2.2 version, & recursion-safe native pass-through
 assert_ok "bin/fastfetch is executable and bin/kalifastfetch is removed" sh -c 'test -x "$1" && test ! -e "$2"' _ "$CLI" "$ROOT/bin/kalifastfetch"
 assert_ok "--help exits 0" sh -c '"$1" --help >/dev/null' _ "$CLI"
-assert_ok "--version outputs Kali Fastfetch V3 (3.0.0)" sh -c '"$1" --version | grep -q "Kali Fastfetch V3 (3.0.0)"' _ "$CLI"
+assert_ok "--version outputs Kali Fastfetch V3.2.2" sh -c '"$1" --version | grep -q "Kali Fastfetch V3.2.2"' _ "$CLI"
 assert_ok "--check outputs diagnostics" sh -c '"$1" --check | grep -q "Environment Diagnostics"' _ "$CLI"
 assert_ok "Native pass-through (-s OS --format json) avoids recursion and TUI" sh -c 'PATH="$1/bin:$PATH" "$2" -s OS --format json | python3 -c "import json,sys; d=json.load(sys.stdin); assert isinstance(d,list) and d and d[0].get(\"type\")==\"OS\""' _ "$ROOT" "$CLI"
-assert_ok "Non-TTY pipe runs statically without alt-screen or pre-launch notice" sh -c 'NO_COLOR=1 "$1" | python3 -c "import sys; d=sys.stdin.read(); assert \"\x1b[?1049h\" not in d and \"Initializing...\" not in d and \"[01]\" in d"' _ "$CLI"
+assert_ok "Non-TTY pipe runs statically without alt-screen or pre-launch notice" sh -c 'NO_COLOR=1 "$1" | python3 -c "import sys; d=sys.stdin.read(); assert \"\x1b[?1049h\" not in d and \"Initializing...\" not in d and \"SYSTEM\" in d"' _ "$CLI"
 assert_ok "Non-Kali /etc/os-release blocks launch with --no-kali instruction" python3 - "$CLI" "$TMP_BASE" <<'EOF'
 import os, subprocess, sys
 cli, tmp = sys.argv[1], sys.argv[2]
@@ -42,7 +42,7 @@ assert "Sorry, this system is not running Kali Linux." in (p.stdout + p.stderr)
 assert "fastfetch --no-kali" in (p.stdout + p.stderr)
 p_bypass = subprocess.run([cli, "--no-kali", "--static", "--no-color"], env=env, capture_output=True, text=True)
 assert p_bypass.returncode == 0, f"Expected exit 0 with --no-kali, got {p_bypass.returncode}: {p_bypass.stderr}"
-assert "[01]" in p_bypass.stdout
+assert "SYSTEM" in p_bypass.stdout and "HARDWARE" in p_bypass.stdout
 EOF
 
 set +e
@@ -50,9 +50,12 @@ set +e
 rc_bad=$?
 "$CLI" --theme >/dev/null 2>&1
 rc_miss=$?
+"$CLI" --animate >/dev/null 2>&1
+rc_anim=$?
 set -e
 assert_ok "Unknown option exits 2" test "$rc_bad" -eq 2
 assert_ok "Missing option value exits 2" test "$rc_miss" -eq 2
+assert_ok "Removed --animate flag exits 2" test "$rc_anim" -eq 2
 
 # 2. NO_COLOR and TERM=dumb behavior
 NO_COLOR=1 "$CLI" --logo > "$TMP_BASE/nocolor.logo"
@@ -61,76 +64,60 @@ assert_ok "NO_COLOR=1 --logo emits zero ANSI escape bytes" python3 -c "import sy
 NO_COLOR=1 "$CLI" --static > "$TMP_BASE/nocolor.static"
 assert_ok "NO_COLOR=1 --static emits zero SGR color codes" python3 -c "import re,sys; d=open(sys.argv[1],'r',encoding='utf-8',errors='replace').read(); assert not re.search(r'\x1b\[[0-9;]*m', d)" "$TMP_BASE/nocolor.static"
 
-TERM=dumb "$CLI" --animate > "$TMP_BASE/dumb.out"
-assert_ok "TERM=dumb falls back to static ASCII console" sh -c 'grep -q "\[01\] SYSTEM" "$1" && grep -q "\[04\] ENVIRONMENT" "$1" && grep -q "KALI // WORKSTATION" "$1"' _ "$TMP_BASE/dumb.out"
+TERM=dumb "$CLI" --static > "$TMP_BASE/dumb.out"
+assert_ok "TERM=dumb falls back to static ASCII 3-section console" sh -c 'grep -q "SYSTEM" "$1" && grep -q "HARDWARE" "$1" && grep -q "NETWORK" "$1" && ! grep -q "ENVIRONMENT" "$1"' _ "$TMP_BASE/dumb.out"
 
-# 3. Unified 4-section Cybersecurity Console, vertical padding, global separator column, and privacy default
+# 3. Consolidated 3-section Console, vertical padding, global separator column, zero rectangular bars, and privacy default
 "$CLI" --info --no-color > "$TMP_BASE/info.out"
-assert_ok "Console contains top/bottom blank padding and all 4 numbered sections with breathing gaps" python3 - "$TMP_BASE/info.out" <<'EOF'
+assert_ok "Console contains top/bottom blank padding, 3 consolidated sections, and zero rectangular bars" python3 - "$TMP_BASE/info.out" <<'EOF'
 import sys
 txt = open(sys.argv[1], "r", encoding="utf-8").read()
-for marker in (
-    "[01]", "SYSTEM",
-    "[02]", "HARDWARE",
-    "[03]", "NETWORK",
-    "[04]", "ENVIRONMENT",
-    "KALI // WORKSTATION V3",
-):
-    assert marker in txt, f"Missing console marker: {marker}"
+for marker in ("SYSTEM", "HARDWARE", "NETWORK"):
+    assert marker in txt, f"Missing console section: {marker}"
+for forbidden in ("ENVIRONMENT", "KALI LIVE", "█", "▓", "▒", "░", "◆", "◈", "◇", "━━━", "───"):
+    assert forbidden not in txt, f"Unexpected obsolete element: {forbidden}"
 lines = txt.splitlines()
 assert lines[0] == "", f"Expected empty top padding line, got {lines[0]!r}"
 assert lines[-1] == "", f"Expected empty bottom padding line, got {lines[-1]!r}"
-for sec in ("[01]", "[02]", "[03]", "[04]"):
+for sec in ("SYSTEM", "HARDWARE", "NETWORK"):
     idx = next(i for i, ln in enumerate(lines) if sec in ln)
     assert idx > 0 and not lines[idx - 1].strip(), f"Expected blank spacing line before {sec}"
 EOF
 
-assert_ok "Privacy default redacts local IP address" grep -q "IP REDACTED" "$TMP_BASE/info.out"
+assert_ok "Privacy default redacts local IP address" grep -q "REDACTED (--show-ip)" "$TMP_BASE/info.out"
 
-# 4. Icon modes & fallbacks (nerd, unicode, ascii) + global separator column + aligned radial/diamond meters + 80-col safety
+# 4. Icon modes & fallbacks (nerd, unicode, ascii) + global separator column + circular gauges + 80-col safety
 for mode in nerd unicode ascii; do
   TERM=xterm-256color COLUMNS=80 LINES=40 "$CLI" --info --icons "$mode" --no-color > "$TMP_BASE/box-$mode.out"
-  assert_ok "Icon mode '$mode' aligns section rules, global separator column, and geometric meters <= 80 cols" python3 - "$TMP_BASE/box-$mode.out" "$mode" <<'EOF'
-import re, sys
+  assert_ok "Icon mode '$mode' aligns global separator column, renders circular gauges, and fits <= 80 cols" python3 - "$TMP_BASE/box-$mode.out" "$mode" <<'EOF'
+import sys
 raw_lines = [ln.rstrip("\n") for ln in open(sys.argv[1], "r", encoding="utf-8")]
 assert raw_lines[0] == "" and raw_lines[-1] == "", "Expected top and bottom empty padding lines"
 lines = [ln for ln in raw_lines if ln.strip()]
 mode = sys.argv[2]
 sep_char = "|" if mode == "ascii" else "│"
-
-if mode == "ascii":
-    rule_lines = [ln for ln in lines if ("===" in ln or "---" in ln or "KALI // WORKSTATION" in ln)]
-else:
-    rule_lines = [ln for ln in lines if ("[01]" in ln or "[02]" in ln or "[03]" in ln or "[04]" in ln or "KALI // WORKSTATION" in ln or "━━━" in ln)]
-assert len(rule_lines) >= 6, "Expected masthead rule, 4 section headers, and footer"
-widths = {len(ln) for ln in rule_lines}
-assert len(widths) == 1, f"Misaligned console widths: {widths}"
 assert max(len(ln) for ln in lines) <= 80, f"Exceeded 80 columns: {max(len(ln) for ln in lines)}"
 
-# Verify every key/value row shares the exact same separator column
-kv_lines = [ln for ln in lines if sep_char in ln and "LOCAL /" not in ln and "SSH /" not in ln]
-assert len(kv_lines) >= 12, f"Expected >= 12 key/value rows, got {len(kv_lines)}"
+kv_lines = [ln for ln in lines if sep_char in ln]
+assert len(kv_lines) >= 14, f"Expected >= 14 key/value rows, got {len(kv_lines)}"
 sep_cols = {ln.index(sep_char) for ln in kv_lines}
 assert len(sep_cols) == 1, f"Global separator column misaligned: {sep_cols}"
 
-# Verify all resource meters use aligned geometric gauges (radial dial + diamond/ASCII gauge)
+txt = "\n".join(lines)
+assert "RAM" in txt and "CPU" in txt
 if mode == "ascii":
-    meter_pat = re.compile(r"\((?: |\*|\.|o)\) [#\.]{10}")
+    assert "(" in txt and "%" in txt
 else:
-    meter_pat = re.compile(r"[○◔◑◕●] [◆◈◇]{10}")
-meter_rows = [ln for ln in kv_lines if meter_pat.search(ln)]
-assert len(meter_rows) >= 3, f"Expected >= 3 geometric meter rows, got {len(meter_rows)}"
-meter_bounds = {(meter_pat.search(ln).start(), meter_pat.search(ln).end()) for ln in meter_rows}
-assert len(meter_bounds) == 1, f"Geometric meter bounds misaligned: {meter_bounds}"
+    assert any(0x2800 <= ord(ch) <= 0x28FF for ch in txt), "Expected Braille circular gauges"
 EOF
 done
 
 assert_ok "Nerd icon mode renders MDI glyphs" sh -c 'grep -q "󰣇" "$1" && grep -q "󰻠" "$1" && grep -q "󰖟" "$1"' _ "$TMP_BASE/box-nerd.out"
-assert_ok "Unicode fallback renders geometric icons" sh -c 'grep -q "◆" "$1" && grep -q "◈" "$1" && grep -q "⇄" "$1"' _ "$TMP_BASE/box-unicode.out"
-assert_ok "ASCII fallback renders ASCII headers and rules" sh -c 'grep -q "\[01\] SYSTEM" "$1" && grep -q "====" "$1"' _ "$TMP_BASE/box-ascii.out"
+assert_ok "Unicode fallback renders geometric icons" sh -c 'grep -q "✦" "$1" && grep -q "◎" "$1" && grep -q "⇄" "$1"' _ "$TMP_BASE/box-unicode.out"
+assert_ok "ASCII fallback renders ASCII headers" sh -c 'grep -q "SYSTEM" "$1" && grep -q "HARDWARE" "$1"' _ "$TMP_BASE/box-ascii.out"
 
-assert_ok "Truecolor mode emits dark-violet/blue logo spectrum, shiny headings, and clean ANSI reset" python3 - "$CLI" <<'EOF'
-import os, subprocess, sys
+assert_ok "Truecolor mode emits dark-violet/blue spectrum, bold labels, and clean ANSI reset" python3 - "$CLI" <<'EOF'
+import os, re, subprocess, sys
 env = os.environ.copy()
 env["TERM"] = "xterm-256color"
 env["COLORTERM"] = "truecolor"
@@ -138,17 +125,17 @@ env["COLUMNS"] = "160"
 env["LINES"] = "44"
 env.pop("NO_COLOR", None)
 out_static = subprocess.check_output([sys.argv[1], "--static", "--icons", "nerd"], env=env, text=True)
-assert "\x1b[38;2;59;21;120m" in out_static or "\x1b[1;38;2;59;21;120m" in out_static, "Missing deep violet logo stop"
-assert "\x1b[38;2;49;46;129m" in out_static or "\x1b[1;38;2;49;46;129m" in out_static, "Missing dark indigo logo stop"
-assert "\x1b[38;2;54;123;245m" in out_static or "\x1b[1;38;2;54;123;245m" in out_static, "Missing electric blue accent"
-assert "\x1b[38;2;139;92;246m" in out_static or "\x1b[1;38;2;139;92;246m" in out_static, "Missing vivid violet accent"
-assert "\x1b[38;2;0;215;255m" in out_static or "\x1b[1;38;2;0;215;255m" in out_static, "Missing cyan highlight"
+rgbs = {(int(r), int(g), int(b)) for r, g, b in re.findall(r"\x1b\[(?:1;)?38;2;(\d+);(\d+);(\d+)m", out_static)}
+assert any(45 <= r <= 95 and g <= 45 and 115 <= b <= 190 for r, g, b in rgbs), f"Missing deep violet/purple logo tones: {sorted(rgbs)[:10]}"
+assert any(25 <= r <= 55 and 40 <= g <= 75 and 120 <= b <= 170 for r, g, b in rgbs), "Missing dark indigo/midnight blue logo tones"
+assert (54, 123, 245) in rgbs, "Missing electric blue accent"
+assert (0, 215, 255) in rgbs, "Missing cyan highlight"
 assert out_static.splitlines()[0] == "", "Expected empty top line in static output"
 assert out_static.splitlines()[-1] == "", "Expected empty bottom line in static output"
 assert out_static.rstrip("\n").endswith("\x1b[0m"), "Output did not end with ANSI reset"
 EOF
 
-# 5. Narrow terminal (52 cols) and 160x44 unified side-by-side layout
+# 5. Narrow terminal (52 cols) and 160x44 unified side-by-side layout (no divider spine between logo and info)
 assert_ok "Narrow 52-col layout stays within width and preserves top/bottom padding" python3 - "$CLI" <<'EOF'
 import os, subprocess, sys
 env = os.environ.copy()
@@ -162,7 +149,7 @@ lines = [ln for ln in raw_lines if ln.strip()]
 assert lines and max(len(ln) for ln in lines) <= 52, f"Exceeded 52 cols: {max(len(ln) for ln in lines)}"
 EOF
 
-assert_ok "160x44 full side-by-side aligns structural spine and fits <= 160 cols" python3 - "$CLI" <<'EOF'
+assert_ok "160x44 full side-by-side uses negative-space separation and aligns info separator column" python3 - "$CLI" <<'EOF'
 import os, subprocess, sys
 env = os.environ.copy()
 env["TERM"] = "xterm-256color"
@@ -172,21 +159,8 @@ out = subprocess.check_output([sys.argv[1], "--static", "--no-color", "--icons",
 lines = out.splitlines()
 assert lines[0] == "" and lines[-1] == "", "Expected top and bottom empty padding lines"
 assert max(len(ln) for ln in lines) <= 160, f"Exceeded 160 cols: {max(len(ln) for ln in lines)}"
-spine_cols = set()
-kv_sep_cols = set()
-rule_end_cols = set()
-for ln in lines:
-    idx = ln.find("│")
-    if idx != -1:
-        spine_cols.add(idx)
-        rest = ln[idx + 1:]
-        if "│" in rest and "LOCAL /" not in rest and "SSH /" not in rest:
-            kv_sep_cols.add(idx + 1 + rest.index("│"))
-        if any(tok in ln for tok in ("[01]", "[02]", "[03]", "[04]", "KALI // WORKSTATION", "━━━")):
-            rule_end_cols.add(len(ln))
-assert len(spine_cols) == 1, f"Structural spine misaligned: {spine_cols}"
+kv_sep_cols = {ln.index("│") for ln in lines if "│" in ln}
 assert len(kv_sep_cols) == 1, f"Side-by-side label separator column misaligned: {kv_sep_cols}"
-assert len(rule_end_cols) == 1, f"Console header/footer right edges misaligned: {rule_end_cols}"
 EOF
 
 assert_ok "--compact --static runs cleanly" sh -c '"$1" --compact --static >/dev/null' _ "$CLI"
@@ -221,8 +195,8 @@ if command -v zsh >/dev/null 2>&1; then
   assert_ok "Runs cleanly inside zsh" zsh -c 'HOME="$1" XDG_CONFIG_HOME="$1/.config" XDG_DATA_HOME="$1/.local/share" "$2" --static >/dev/null' _ "$TMP_BASE/zshhome" "$CLI"
 fi
 
-# 9. Real PTY V3 TUI test: pre-launch Q abort + full interactive controls (Space, H, Esc, N, A, R, SIGWINCH, Q)
-assert_ok "PTY V3 TUI handles pre-launch Q abort and full interactive lifecycle cleanly" python3 - "$CLI" <<'EOF'
+# 9. Real PTY TUI test: pre-launch Q abort + single centered dashboard controls (R, H, Esc, SIGWINCH, Q)
+assert_ok "PTY TUI handles pre-launch Q abort and single-view lifecycle cleanly" python3 - "$CLI" <<'EOF'
 import fcntl, os, pty, re, select, signal, struct, subprocess, sys, tempfile, termios, time
 
 cli = sys.argv[1]
@@ -268,13 +242,12 @@ with tempfile.TemporaryDirectory() as tmp_home:
     rc1 = p1.wait()
     out1 = b"".join(chunks1).decode("utf-8", errors="replace")
     assert rc1 == 0, f"Pre-launch Q abort rc={rc1}"
-    assert "KALI FASTFETCH V3" in out1 and "Press Q at any time to quit" in out1
+    assert "KALI FASTFETCH V3.2.2" in out1 and "Press Q at any time to quit" in out1
     assert "\x1b[?1049h" not in out1, "Entered alt-screen after pre-launch Q"
 
-    # Full interactive session: starts in Normal View (default), tests Space (pause anim only),
-    # A (Animated View), H (Help), Esc (Close Help), N (back to Normal View), R (Refresh), SIGWINCH, Q (Quit)
+    # Full interactive session: H (Help), Esc (Close Help), R (Refresh), SIGWINCH, Q (Quit)
     m2, s2 = pty.openpty()
-    fcntl.ioctl(s2, termios.TIOCSWINSZ, struct.pack("HHHH", 44, 160, 0, 0))
+    fcntl.ioctl(s2, termios.TIOCSWINSZ, struct.pack("HHHH", 46, 160, 0, 0))
     p2 = subprocess.Popen([cli, "--speed", "fast"], stdin=s2, stdout=s2, stderr=s2, env=env, close_fds=True)
     os.close(s2)
     chunks2 = []
@@ -293,29 +266,22 @@ with tempfile.TemporaryDirectory() as tmp_home:
             chunks2.append(d)
         now = time.time()
         all_txt = b"".join(chunks2).decode("utf-8", errors="replace")
-        if stage == 0 and ("MONITORING" in all_txt or (now - t_start) > 1.8):
-            os.write(m2, b" ")
+        if stage == 0 and ("SYSTEM" in all_txt or (now - t_start) > 1.8):
             stage = 1; t_stage = now
-        elif stage == 1 and (now - t_stage) > 0.25:
-            os.write(m2, b"a")
-            stage = 2; t_stage = now
-        elif stage == 2 and (now - t_stage) > 0.35:
+        elif stage == 1 and (now - t_stage) > 0.35:
             os.write(m2, b"h")
+            stage = 2; t_stage = now
+        elif stage == 2 and (now - t_stage) > 0.25:
+            os.write(m2, b"\x1b")
             stage = 3; t_stage = now
         elif stage == 3 and (now - t_stage) > 0.25:
-            os.write(m2, b"\x1b")
-            stage = 4; t_stage = now
-        elif stage == 4 and (now - t_stage) > 0.25:
-            os.write(m2, b"n")
-            stage = 5; t_stage = now
-        elif stage == 5 and (now - t_stage) > 0.25:
             os.write(m2, b"r")
             fcntl.ioctl(m2, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 115, 0, 0))
             os.kill(p2.pid, signal.SIGWINCH)
-            stage = 6; t_stage = now
-        elif stage == 6 and (now - t_stage) > 0.35:
+            stage = 4; t_stage = now
+        elif stage == 4 and (now - t_stage) > 0.35:
             os.write(m2, b"q")
-            stage = 7; t_stage = now
+            stage = 5; t_stage = now
         elif p2.poll() is not None:
             break
         elif (now - t_start) > 8.0:
@@ -328,14 +294,12 @@ with tempfile.TemporaryDirectory() as tmp_home:
     assert rc2 == 0, f"Expected TUI rc 0, got {rc2}"
     assert "\x1b[?1049h" in out2 and "\x1b[?1049l" in out2, "Missing alt-screen enter/exit"
     assert "\x1b[?25h" in out2, "Cursor was not restored"
-    assert "MONITORING" in plain2, "Default launch did not enter Normal View MONITORING"
-    assert "ANIM PAUSED" in plain2, "Space did not pause animation while keeping telemetry live"
-    for sec in ("CPU", "MEMORY", "GPU", "SWAP", "STORAGE", "NETWORK"):
-        assert sec in plain2, f"Missing dedicated Normal View section: {sec}"
-    assert "KALI FASTFETCH V3 // CONTROLS" in plain2, "H did not open Help overlay"
-    assert "CYBER OPERATIONS" in plain2, "A did not switch to Animated View"
-    assert "q quit · n normal · space pause · h help" in plain2, "Subtle Animated View footer missing"
-    assert "a animated · space pause · r refresh · h help · q quit" in plain2, "Subtle Normal View footer missing"
+    for sec in ("SYSTEM", "HARDWARE", "NETWORK"):
+        assert sec in plain2, f"Missing consolidated section: {sec}"
+    for removed in ("CYBER OPERATIONS", "ENVIRONMENT", "KALI LIVE", "a animated", "space pause"):
+        assert removed not in plain2, f"Removed feature leaked into TUI: {removed}"
+    assert "KALI FASTFETCH V3.2.2 // CONTROLS" in plain2, "H did not open Help overlay"
+    assert "r refresh · h help · q quit" in plain2, "Subtle footer missing"
 EOF
 
 printf '\nRendering tests: %s passed, %s failed\n' "$PASS" "$FAIL"

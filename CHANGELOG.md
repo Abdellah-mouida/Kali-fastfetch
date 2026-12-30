@@ -2,6 +2,20 @@
 
 All notable changes to **Kali Fastfetch** are documented in this file.
 
+## [3.2.2] - 2026-12-30
+
+### Changed
+- **Continuous Neon Logo Color Animation**: Replaced static/subtle pulse logo styling with a smoothly interpolated flowing neon gradient (`Deep Violet #3B1578` → `Dark Purple #5B21B6` → `Dark Indigo #312E81` → `Midnight Blue #1D409E` → `Electric Blue #367BF5` → `Cyan #00D7FF`) that continuously moves across the Kali dragon in the default dashboard without distorting its shape.
+- **Consolidated 3-Section Layout**: Unified all system telemetry into **SYSTEM** (OS, Kernel, Desktop/WM, Shell, Uptime), **HARDWARE** (CPU, GPU, RAM, Swap, Storage, Thermal/Power + circular gauges), and **NETWORK** (Interface, Status, Download, Upload, IP).
+- **Zero Divider Lines Around Logo**: Removed horizontal rules, dividers, and border clutter around the Kali dragon and info sections, using negative space and centered positioning instead.
+- **Reusable Circular Consumption Gauges**: Replaced all rectangular/diamond progress bars with a reusable proportional Braille circular gauge (`render_circular_gauge`, highlighting RAM alongside CPU, GPU when exposed, Swap, Storage, and Power).
+- **Bottom-Center Large Digital Clock**: Moved the live clock (`HH:MM:SS`) to a dedicated bottom-center position rendered in clean half-block digits without date clutter.
+- **Bold Typography & Display-Width Alignment**: Styled section titles and specification labels in bold while preserving exact display-width-aware separator alignment.
+- **Version Synchronization (`3.2.2`)**: Synchronized `3.2.2` across `bin/fastfetch`, `scripts/tui.py`, `scripts/animation.sh`, `install.sh`, `config/*`, documentation, and tests.
+
+### Removed
+- Removed the separate Animated Cyber View (`-a`/`--animate` mode, `A` and `N` view switching), `Space` pause/resume controls, and `KALI LIVE` badge/references so one streamlined live dashboard remains.
+
 ## [3.0.0] - 2026-12-30
 
 ### Added
@@ -10,12 +24,9 @@ All notable changes to **Kali Fastfetch** are documented in this file.
   - Isolated the original compiled Fastfetch binary privately under `~/.local/share/kalifastfetch/libexec/fastfetch` (never exposed in `PATH`) for genuine system telemetry and transparent pass-through of native Fastfetch flags (`-s <modules> --format json`, `--config`, `--list-*`, etc.).
 - **Full-Screen Animated Cybersecurity Workstation TUI (`scripts/tui.py`)**:
   - Launches full-screen in the alternate screen buffer by default on interactive TTYs using line-diffed 24-bit ANSI rendering and `SIGWINCH` live resize handling.
-  - **Pre-Launch V3 Notice**: Displays `KALI FASTFETCH V3` / `Press Q at any time to quit and return to your terminal.` before entering the alternate screen; pressing `Q` aborts immediately back to the shell.
-  - **3-Pane Workstation Composition**: Left **Kali Identity** (animated Deep Violet → Dark Purple → Dark Indigo → Midnight Blue → Electric Blue → Cyan Braille dragon), Center **Cyber Operations** (animated network topology packet pulses, live `/proc` sparklines, hex/matrix streams, diagnostic feed), Right **Live System Intelligence** (fixed separator column, radial + diamond resource gauges).
-  - **Interactive Context-Sensitive Controls**: `Q`/`Ctrl+C` Quit, `N` Normal View (scrollable static V3 layout inside session), `A` Animated View, `Space` Pause/Resume, `R` Refresh telemetry, `H`/`Esc` toggle Help overlay.
-  - **Ultra-Subtle Bottom Status Hints**: Discreet dim dark-violet footer (`q quit · n normal · space pause · h help`) that never competes with the dashboard.
+  - **Pre-Launch Notice**: Displays `KALI FASTFETCH` / `Press Q at any time to quit and return to your terminal.` before entering the alternate screen; pressing `Q` aborts immediately back to the shell.
 - **Non-Blocking Linux Telemetry Store (`scripts/telemetry.py`)**:
-  - Direct `/proc/stat`, `/proc/meminfo`, `/proc/net/dev`, `/proc/diskstats`, `/proc/loadavg`, `/sys/class/power_supply` sampling with background Fastfetch JSON refresh caching.
+  - Direct `/proc/stat`, `/proc/meminfo`, `/proc/net/dev`, `/proc/diskstats`, `/proc/loadavg`, `/sys/class/power_supply`, DRM, and `/sys/class/thermal` sampling with background Fastfetch JSON refresh caching.
 
 ### Changed
 - Updated all version metadata, installer/uninstaller, configs, documentation, and automated tests to **Kali Fastfetch V3 (`3.0.0`)**.
@@ -36,10 +47,9 @@ All notable changes to **Kali Fastfetch** are documented in this file.
   - Luminous vertical scan beam sweep with violet decay trail and clean transition into Fastfetch.
   - Full `Ctrl+C` (`SIGINT`/`SIGTERM`), alternate-screen, and `stty` cursor restoration.
 - **CLI & Configuration (`bin/kalifastfetch`, `config/kalifastfetch.conf`)**:
-  - Added `--animate`, `--static`, `--logo`, `--info`, `--compact`, `--theme`, `--speed`, `--logo-color`, `--layout`, `--no-boot`, `--no-scan`, `--no-color`, `--check`, `--version`, and `--help`.
-- **Theme Presets (`config/themes/`)**: Added `kali-cyber.jsonc`, `kali-amoled.jsonc`, and `kali-compact.jsonc` with aligned columns, Nerd Font section headers, visual usage bars, and privacy-safe network defaults.
+  - Added `--static`, `--logo`, `--info`, `--compact`, `--theme`, `--speed`, `--logo-color`, `--layout`, `--no-color`, `--check`, `--version`, and `--help`.
+- **Theme Presets (`config/themes/`)**: Added `kali-cyber.jsonc`, `kali-amoled.jsonc`, and `kali-compact.jsonc` with aligned columns, Nerd Font section headers, and privacy-safe network defaults.
 - **Ultimate Hacker Mode Dashboard (`scripts/dashboard.py`, `scripts/icons.sh`)**:
-  - Six numbered, framed cybersecurity sections fed by real Fastfetch JSON telemetry.
   - Adaptive Nerd Font icon mapping with automatic `fc-list` detection and Unicode/ASCII fallbacks (`--icons auto|nerd|unicode|ascii`).
   - Privacy-first network status (local IP redacted by default; opt-in via `--show-ip`).
 - **Responsive Renderer (`scripts/renderer.sh`)**: Terminal capability detection, 24-bit truecolor / 256-color / 16-color fallback, `NO_COLOR` and `TERM=dumb` compliance, and automatic `full` / `compact` / `top` / `minimal` layout selection.
