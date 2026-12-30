@@ -10,22 +10,24 @@
 
 # Kali Fastfetch V3
 
-A full-screen, continuously animated **Kali Linux Fastfetch V3 (`3.0.0`)** cybersecurity workstation interface launched directly via the single user-facing command **`fastfetch`**.
+A full-screen, real-time **Kali Linux Fastfetch V3 (`3.0.0`)** cybersecurity workstation monitor launched directly via the single user-facing command **`fastfetch`**.
 
 ---
 
 ## Features
 
-- **Single `fastfetch` Entrypoint (`bin/fastfetch`)**: Typing `fastfetch` launches the full-screen V3 animated dashboard by default on interactive TTYs. The original compiled Fastfetch binary is isolated privately inside `~/.local/share/kalifastfetch/libexec/fastfetch` (never on `PATH`) for genuine system telemetry and transparent pass-through of native queries (`fastfetch -s OS --format json`).
+- **Single `fastfetch` Entrypoint (`bin/fastfetch`)**: Typing `fastfetch` verifies `/etc/os-release` for Kali Linux (with `--no-kali` override for testing/other distros) and launches the centered **Normal View** real-time dashboard on interactive TTYs. The original compiled Fastfetch binary is isolated privately inside `~/.local/share/kalifastfetch/libexec/fastfetch` (never on `PATH`) for genuine system telemetry and transparent pass-through of native queries (`fastfetch -s OS --format json`).
 - **Pre-Launch Exit Notice**: Displays a brief, abortable `KALI FASTFETCH V3` notice before entering the alternate screen (`Press Q at any time to quit and return to your terminal.`).
-- **Full-Screen 3-Pane Cybersecurity Workstation (`scripts/tui.py`)**:
-  - **Left — Kali Identity**: Animated 88×33 (or compact 53×20) UTF-8 Braille dragon with a Deep Violet → Dark Purple → Dark Indigo → Midnight Blue → Electric Blue → Cyan depth gradient (`#3B1578 → #5B21B6 → #312E81 → #1D409E → #367BF5 → #00D7FF`) and smooth vertical energy pulse.
-  - **Center — Cyber Operations**: Animated local bus/interface topology with moving data packets, live `/proc` sparklines (CPU, RAM, RX/TX throughput), scrolling hex/matrix streams, and rotating diagnostic telemetry.
-  - **Right — Live System Intelligence**: Four structured sections (`[01] SYSTEM`, `[02] HARDWARE`, `[03] NETWORK`, `[04] ENVIRONMENT`) with one fixed separator column (`│`) and radial + diamond resource gauges (`◑ ◆◆◆◆◆◇◇◇◇◇`).
-- **Discreet Controls & Context-Sensitive Navigation**:
-  - Ultra-subtle dim bottom status hint (`q quit · n normal · space pause · h help`).
-  - Instant single-key controls (no Enter required): `Q` quit & restore terminal, `N` Normal View (static layout), `A` Animated View, `Space` pause/resume, `R` refresh telemetry, `H` / `Esc` toggle complete Help overlay.
-- **Line-Diffed Alternate Screen Engine**: Low-CPU, flicker-free differential updates, `SIGWINCH` resize adaptation across wide/medium/narrow/ultra-narrow viewports, non-blocking `/proc` + async Fastfetch JSON store (`scripts/telemetry.py`), and automatic fallback to static output in pipes, `TERM=dumb`, or `NO_COLOR=1`.
+- **Centered Normal View (Default — `scripts/tui.py`)**:
+  - **Unified Centered Composition**: Horizontally and vertically balanced block pairing the **neon-only animated Kali dragon** (Deep Violet `#3B1578` → Dark Purple `#5B21B6` → Dark Indigo `#312E81` → Midnight Blue `#1D409E` → Electric Blue `#367BF5` → Cyan `#00D7FF`, smooth glow, no glitch effects) with the real-time workstation monitor.
+  - **Fixed Digital Clock**: Dedicated `HH:MM:SS` + date readout updated every second.
+  - **Dedicated Live Telemetry Cards**: Real-time monitoring sections for **CPU**, **MEMORY (RAM)**, **GPU** (via Linux DRM/sysfs when exposed), **SWAP**, **STORAGE** (`statvfs` + `/proc/diskstats` I/O), and **NETWORK** (live `B/s`, `KB/s`, `MB/s` RX/TX + dynamic interface/disconnection detection).
+- **Optional Animated Cyber View (`A` or `fastfetch --animate`)**: Full-screen 3-pane workstation adding topology packet flow, live `/proc` sparklines, hex/matrix telemetry, and diagnostic logs.
+- **Discreet Controls & Independent Animation Pause**:
+  - Ultra-subtle dim bottom status hint (`a animated · space pause · r refresh · h help · q quit`).
+  - `Space` pauses visual animations only while live telemetry sampling (~1s) continues independently.
+  - Instant single-key controls: `Q` quit & restore terminal, `N` Normal View, `A` Animated View, `Space` pause/resume animations, `R` refresh telemetry, `H` / `Esc` toggle complete Help overlay.
+- **Line-Diffed Alternate Screen Engine**: Low-CPU, flicker-free differential updates, `SIGWINCH` resize adaptation, non-blocking `/proc` + async Fastfetch JSON store (`scripts/telemetry.py`), and automatic fallback to static output in pipes, `TERM=dumb`, or `NO_COLOR=1`.
 
 ---
 
@@ -33,10 +35,12 @@ A full-screen, continuously animated **Kali Linux Fastfetch V3 (`3.0.0`)** cyber
 
 | Mode | Command | Behavior |
 |---|---|---|
-| **V3 Animated TUI (Default)** | `fastfetch` or `fastfetch --animate` | Shows brief `Q`-abortable pre-launch notice, creative boot sequence, and full-screen animated 3-pane workstation. |
+| **V3 Normal View (Default)** | `fastfetch` | Verifies Kali Linux, shows brief `Q`-abortable notice, and launches centered real-time Normal View with neon-only animated Kali logo. |
+| **V3 Animated View** | `fastfetch --animate` (`-a`) | Launches optional full-screen 3-pane Cyber Operations workstation with boot sequence. |
 | **Static Dashboard** | `fastfetch --static` (`-s`) | Instant gradient Kali dragon + static V3 dashboard (also automatic for pipes, `TERM=dumb`, `NO_COLOR=1`). |
 | **Logo Only** | `fastfetch --logo` (`-l`) | Renders the gradient Kali dragon and spaced `K A L I` wordmark. |
 | **Dashboard Only** | `fastfetch --info` (`-i`) | Renders the static four-section cybersecurity console without the dragon logo. |
+| **Non-Kali Override** | `fastfetch --no-kali` | Bypasses `/etc/os-release` Kali verification on non-Kali Linux systems. |
 | **Raw Fastfetch** | `fastfetch --raw-fastfetch` | Renders using `libexec/fastfetch --config` directly. |
 | **Native Pass-Through** | `fastfetch -s OS --format json` | Forwards native Fastfetch flags straight to the private `libexec/fastfetch` binary. |
 
@@ -44,10 +48,10 @@ A full-screen, continuously animated **Kali Linux Fastfetch V3 (`3.0.0`)** cyber
 
 | Key | Action |
 |---|---|
-| `Q` / `Ctrl+C` | Quit immediately from pre-launch notice, boot sequence, TUI, or Normal View and restore terminal |
-| `N` | Switch to **Normal View** (static V3 layout inside session; `Up`/`Down`/`j`/`k`/`PgUp`/`PgDn` to scroll) |
-| `A` | Return to **Animated View** |
-| `Space` | Pause / resume live animations |
+| `Q` / `Ctrl+C` | Quit immediately from pre-launch notice, boot sequence, or TUI and restore terminal |
+| `N` | Switch to **Normal View** (default centered real-time monitor; `Up`/`Down`/`j`/`k`/`PgUp`/`PgDn` to scroll on small viewports) |
+| `A` | Switch to optional **Animated View** (3-pane Cyber Operations dashboard) |
+| `Space` | Pause / resume visual animations (telemetry updates continue independently) |
 | `R` | Refresh Fastfetch & `/proc` telemetry immediately |
 | `H` / `Esc` | Toggle / dismiss floating Help overlay |
 
@@ -95,8 +99,9 @@ Removes `~/.local/bin/fastfetch`, `~/.local/share/kalifastfetch` (including priv
 fastfetch [OPTIONS]
 
 Display Modes:
-  -a, --animate            Launch full-screen animated V3 dashboard (TTY default)
-  -s, --static             Show static V3 dashboard without entering TUI
+  (default)                Launch Normal V3 Dashboard (real-time, centered)
+  -a, --animate            Launch optional full-screen Animated Cyber View
+  -s, --static             Show one-shot static V3 dashboard without entering TUI
   -l, --logo               Render only the Kali dragon and wordmark
   -i, --info               Render only the static system intelligence dashboard
   -c, --compact            Use compact layout and compact Braille dragon
@@ -108,6 +113,7 @@ Appearance & Dashboard:
       --layout <mode>      Layout mode: auto | full | compact | top | minimal
       --icons <mode>       Icon set: auto | nerd | unicode | ascii
       --show-ip            Include active local IP address (hidden by default)
+      --no-kali            Bypass Kali Linux /etc/os-release verification
       --raw-fastfetch      Bypass dashboard renderer and use raw Fastfetch output
       --no-boot            Skip boot diagnostics sequence
       --no-scan            Skip cyber scan beam sequence

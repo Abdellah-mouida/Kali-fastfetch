@@ -8,22 +8,22 @@ Kali Fastfetch V3 (`3.0.0`) runs a full-screen, continuously animated cybersecur
 
 When invoked interactively with `fastfetch`:
 
-1. **Pre-Launch Exit Notice (Normal Terminal)**: Prints a concise V3 notice:
+1. **Kali Linux Check**: Verifies `/etc/os-release` identifies Kali Linux (`ID=kali` / `ID_LIKE` containing `kali`). Non-Kali systems receive a clean message and exit `1` unless `--no-kali` is passed.
+2. **Pre-Launch Exit Notice (Normal Terminal)**: Prints a concise V3 notice:
    ```text
    KALI FASTFETCH V3
 
-   Animated Cybersecurity Dashboard
+   Real-Time Cybersecurity Workstation Monitor
    Press Q at any time to quit and return to your terminal.
 
    Initializing...
    ```
    Pressing `Q` or `Ctrl+C` during initialization cancels immediately and returns cleanly to the shell without entering the alternate screen.
-2. **Brief Boot Sequence (Alternate Screen)**: Progressively illuminates the Kali Braille dragon in Deep Violet → Dark Purple → Dark Indigo → Midnight Blue → Electric Blue → Cyan, streams real detected hardware/network initialization lines, and sweeps a quick scan beam (`--no-boot` or `Space`/`Enter` skips straight to the live TUI).
-3. **Continuous 3-Pane Workstation**:
-   - **Kali Identity**: Vertically pulsing Braille dragon with subtle glow modulation.
-   - **Cyber Operations**: Animated node topology with moving data packets, live CPU/RAM/RX-TX sparklines, scrolling hex/matrix telemetry, and rotating local diagnostic logs.
-   - **Live System Intelligence**: Real Fastfetch + `/proc` telemetry updated without flicker.
-4. **Discreet Status Footer**: Shows `KALI FASTFETCH V3 · LIVE/PAUSED · HH:MM:SS` and ultra-subtle dim hints (`q quit · n normal · space pause · h help`).
+3. **Normal View (Default)**: Enters the alternate screen and renders a horizontally and vertically centered composition combining:
+   - **Neon-Only Animated Kali Logo**: Smooth Deep Violet → Dark Purple → Dark Indigo → Midnight Blue → Electric Blue → Cyan pulse without flashing or glitch effects.
+   - **Fixed Digital Clock & Real-Time Cards**: Dedicated `HH:MM:SS` clock plus live **CPU**, **MEMORY (RAM)**, **GPU** (sysfs/DRM), **SWAP**, **STORAGE** (`statvfs` + disk I/O), and **NETWORK** (`B/s`, `KB/s`, `MB/s` RX/TX + dynamic interface status).
+4. **Optional Animated View (`A` or `--animate`)**: Runs the progressive boot sequence and launches the full 3-pane Cyber Operations workstation (`TOPOLOGY`, live sparklines, hex/matrix stream, diagnostic feed).
+5. **Discreet Status Footer & Independent Pause**: Shows `KALI FASTFETCH V3 · MONITORING/ANIM PAUSED · HH:MM:SS` and ultra-subtle dim hints (`a animated · space pause · r refresh · h help · q quit`). Pressing `Space` pauses visual animations only while live telemetry sampling continues independently.
 
 ---
 

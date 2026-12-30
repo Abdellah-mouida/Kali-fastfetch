@@ -28,6 +28,22 @@ assert_ok "--version outputs Kali Fastfetch V3 (3.0.0)" sh -c '"$1" --version | 
 assert_ok "--check outputs diagnostics" sh -c '"$1" --check | grep -q "Environment Diagnostics"' _ "$CLI"
 assert_ok "Native pass-through (-s OS --format json) avoids recursion and TUI" sh -c 'PATH="$1/bin:$PATH" "$2" -s OS --format json | python3 -c "import json,sys; d=json.load(sys.stdin); assert isinstance(d,list) and d and d[0].get(\"type\")==\"OS\""' _ "$ROOT" "$CLI"
 assert_ok "Non-TTY pipe runs statically without alt-screen or pre-launch notice" sh -c 'NO_COLOR=1 "$1" | python3 -c "import sys; d=sys.stdin.read(); assert \"\x1b[?1049h\" not in d and \"Initializing...\" not in d and \"[01]\" in d"' _ "$CLI"
+assert_ok "Non-Kali /etc/os-release blocks launch with --no-kali instruction" python3 - "$CLI" "$TMP_BASE" <<'EOF'
+import os, subprocess, sys
+cli, tmp = sys.argv[1], sys.argv[2]
+fake_os = os.path.join(tmp, "os-release-ubuntu")
+with open(fake_os, "w", encoding="utf-8") as fh:
+    fh.write('ID=ubuntu\nNAME="Ubuntu"\nPRETTY_NAME="Ubuntu 24.04"\n')
+env = os.environ.copy()
+env["KFF_OS_RELEASE"] = fake_os
+p = subprocess.run([cli, "--static"], env=env, capture_output=True, text=True)
+assert p.returncode == 1, f"Expected exit 1 on non-Kali, got {p.returncode}"
+assert "Sorry, this system is not running Kali Linux." in (p.stdout + p.stderr)
+assert "fastfetch --no-kali" in (p.stdout + p.stderr)
+p_bypass = subprocess.run([cli, "--no-kali", "--static", "--no-color"], env=env, capture_output=True, text=True)
+assert p_bypass.returncode == 0, f"Expected exit 0 with --no-kali, got {p_bypass.returncode}: {p_bypass.stderr}"
+assert "[01]" in p_bypass.stdout
+EOF
 
 set +e
 "$CLI" --unknown-flag >/dev/null 2>&1
@@ -255,7 +271,8 @@ with tempfile.TemporaryDirectory() as tmp_home:
     assert "KALI FASTFETCH V3" in out1 and "Press Q at any time to quit" in out1
     assert "\x1b[?1049h" not in out1, "Entered alt-screen after pre-launch Q"
 
-    # Full interactive session + SIGINT cleanup
+    # Full interactive session: starts in Normal View (default), tests Space (pause anim only),
+    # A (Animated View), H (Help), Esc (Close Help), N (back to Normal View), R (Refresh), SIGWINCH, Q (Quit)
     m2, s2 = pty.openpty()
     fcntl.ioctl(s2, termios.TIOCSWINSZ, struct.pack("HHHH", 44, 160, 0, 0))
     p2 = subprocess.Popen([cli, "--speed", "fast"], stdin=s2, stdout=s2, stderr=s2, env=env, close_fds=True)
@@ -276,20 +293,20 @@ with tempfile.TemporaryDirectory() as tmp_home:
             chunks2.append(d)
         now = time.time()
         all_txt = b"".join(chunks2).decode("utf-8", errors="replace")
-        if stage == 0 and ("CYBER OPERATIONS" in all_txt or (now - t_start) > 2.2):
+        if stage == 0 and ("MONITORING" in all_txt or (now - t_start) > 1.8):
             os.write(m2, b" ")
             stage = 1; t_stage = now
         elif stage == 1 and (now - t_stage) > 0.25:
-            os.write(m2, b"h")
+            os.write(m2, b"a")
             stage = 2; t_stage = now
-        elif stage == 2 and (now - t_stage) > 0.25:
-            os.write(m2, b"\x1b")
+        elif stage == 2 and (now - t_stage) > 0.35:
+            os.write(m2, b"h")
             stage = 3; t_stage = now
         elif stage == 3 and (now - t_stage) > 0.25:
-            os.write(m2, b"n")
+            os.write(m2, b"\x1b")
             stage = 4; t_stage = now
-        elif stage == 4 and (now - t_stage) > 0.35:
-            os.write(m2, b"a")
+        elif stage == 4 and (now - t_stage) > 0.25:
+            os.write(m2, b"n")
             stage = 5; t_stage = now
         elif stage == 5 and (now - t_stage) > 0.25:
             os.write(m2, b"r")
@@ -311,11 +328,14 @@ with tempfile.TemporaryDirectory() as tmp_home:
     assert rc2 == 0, f"Expected TUI rc 0, got {rc2}"
     assert "\x1b[?1049h" in out2 and "\x1b[?1049l" in out2, "Missing alt-screen enter/exit"
     assert "\x1b[?25h" in out2, "Cursor was not restored"
-    assert "PAUSED" in plain2, "Space did not pause"
+    assert "MONITORING" in plain2, "Default launch did not enter Normal View MONITORING"
+    assert "ANIM PAUSED" in plain2, "Space did not pause animation while keeping telemetry live"
+    for sec in ("CPU", "MEMORY", "GPU", "SWAP", "STORAGE", "NETWORK"):
+        assert sec in plain2, f"Missing dedicated Normal View section: {sec}"
     assert "KALI FASTFETCH V3 // CONTROLS" in plain2, "H did not open Help overlay"
-    assert "NORMAL VIEW" in plain2, "N did not switch to Normal View"
-    assert "CYBER OPERATIONS" in plain2, "Animated view missing"
-    assert "q quit · n normal · space pause · h help" in plain2, "Subtle footer missing"
+    assert "CYBER OPERATIONS" in plain2, "A did not switch to Animated View"
+    assert "q quit · n normal · space pause · h help" in plain2, "Subtle Animated View footer missing"
+    assert "a animated · space pause · r refresh · h help · q quit" in plain2, "Subtle Normal View footer missing"
 EOF
 
 printf '\nRendering tests: %s passed, %s failed\n' "$PASS" "$FAIL"

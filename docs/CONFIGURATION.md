@@ -26,9 +26,9 @@ During the pre-launch notice and active V3 TUI session (all single-key, no Enter
 | Key | Behavior |
 |---|---|
 | `Q` / `Ctrl+C` | Abort pre-launch immediately or exit TUI and restore original terminal |
-| `N` | Switch to **Normal View** (static V3 layout inside alternate screen) |
-| `A` | Switch back from Normal View to **Animated View** |
-| `Space` | Pause or resume live animations (`LIVE` ↔ `PAUSED`) |
+| `N` | Switch to **Normal View** (centered real-time monitor with neon-only logo) |
+| `A` | Switch to optional **Animated View** (3-pane Cyber Operations workstation) |
+| `Space` | Pause or resume visual animations (telemetry sampling continues independently) |
 | `R` | Refresh Fastfetch JSON and `/proc` telemetry immediately |
 | `H` / `Esc` | Toggle or close floating Help overlay |
 | `Up`/`Down` / `j`/`k` / `PgUp`/`PgDn` | Scroll Normal View when output exceeds terminal height |
