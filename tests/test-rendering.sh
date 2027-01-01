@@ -21,10 +21,10 @@ assert_ok() {
   fi
 }
 
-# 1. Single fastfetch entrypoint, V3.2.3 version, & recursion-safe native pass-through
+# 1. Single fastfetch entrypoint, V3.2.4 version, & recursion-safe native pass-through
 assert_ok "bin/fastfetch is executable and bin/kalifastfetch is removed" sh -c 'test -x "$1" && test ! -e "$2"' _ "$CLI" "$ROOT/bin/kalifastfetch"
 assert_ok "--help exits 0" sh -c '"$1" --help >/dev/null' _ "$CLI"
-assert_ok "--version outputs Kali Fastfetch V3.2.3" sh -c '"$1" --version | grep -q "Kali Fastfetch V3.2.3"' _ "$CLI"
+assert_ok "--version outputs Kali Fastfetch V3.2.4" sh -c '"$1" --version | grep -q "Kali Fastfetch V3.2.4"' _ "$CLI"
 assert_ok "--check outputs diagnostics" sh -c '"$1" --check | grep -q "Environment Diagnostics"' _ "$CLI"
 assert_ok "Native pass-through (-s OS --format json) avoids recursion and TUI" sh -c 'PATH="$1/bin:$PATH" "$2" -s OS --format json | python3 -c "import json,sys; d=json.load(sys.stdin); assert isinstance(d,list) and d and d[0].get(\"type\")==\"OS\""' _ "$ROOT" "$CLI"
 assert_ok "Non-TTY pipe runs statically without alt-screen or pre-launch notice" sh -c 'NO_COLOR=1 "$1" | python3 -c "import sys; d=sys.stdin.read(); assert \"\x1b[?1049h\" not in d and \"Initializing...\" not in d and \"SYSTEM\" in d"' _ "$CLI"
@@ -244,7 +244,7 @@ with tempfile.TemporaryDirectory() as tmp_home:
     rc1 = p1.wait()
     out1 = b"".join(chunks1).decode("utf-8", errors="replace")
     assert rc1 == 0, f"Pre-launch Q abort rc={rc1}"
-    assert "KALI FASTFETCH V3.2.3" in out1 and "Press Q at any time to quit" in out1
+    assert "KALI FASTFETCH V3.2.4" in out1 and "Press Q at any time to quit" in out1
     assert "\x1b[?1049h" not in out1, "Entered alt-screen after pre-launch Q"
 
     # Full interactive session: F (Full-Screen toggle), H (Help), Esc (Close Help), R (Refresh), SIGWINCH, Q (Quit)
@@ -303,7 +303,7 @@ with tempfile.TemporaryDirectory() as tmp_home:
         assert sec in plain2, f"Missing consolidated section: {sec}"
     for removed in ("CYBER OPERATIONS", "ENVIRONMENT", "KALI LIVE", "a animated", "space pause"):
         assert removed not in plain2, f"Removed feature leaked into TUI: {removed}"
-    assert "KALI FASTFETCH V3.2.3 // CONTROLS" in plain2, "H did not open Help overlay"
+    assert "KALI FASTFETCH V3.2.4 // CONTROLS" in plain2, "H did not open Help overlay"
     assert "Layout: Full-Screen" in plain2, "F did not toggle Full-Screen layout"
     assert "f fullscreen · r refresh · h help · q quit" in plain2, "Subtle footer missing"
 EOF

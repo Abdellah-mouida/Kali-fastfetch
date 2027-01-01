@@ -1,6 +1,6 @@
-# Animation & TUI Engine (Kali Fastfetch V3.2.3)
+# Animation & TUI Engine (Kali Fastfetch V3.2.4)
 
-Kali Fastfetch V3.2.3 (`3.2.3`) runs a centered & full-screen real-time cybersecurity dashboard (`scripts/tui.py`) backed by non-blocking `/proc` & `/sys` telemetry (`scripts/telemetry.py`) and private `libexec/fastfetch` JSON probes.
+Kali Fastfetch V3.2.4 (`3.2.4`) runs a centered & full-screen real-time cybersecurity dashboard (`scripts/tui.py`) backed by non-blocking `/proc` & `/sys` telemetry (`scripts/telemetry.py`) and private `libexec/fastfetch` JSON probes.
 
 ---
 
@@ -11,7 +11,7 @@ When invoked interactively with `fastfetch`:
 1. **Kali Linux Check**: Verifies `/etc/os-release` identifies Kali Linux (`ID=kali`). Non-Kali systems receive a clean message and exit `1` unless `--no-kali` is passed.
 2. **Pre-Launch Exit Notice (Normal Terminal)**: Prints a concise notice:
    ```text
-   KALI FASTFETCH V3.2.3
+   KALI FASTFETCH V3.2.4
 
    Press Q at any time to quit and return to your terminal.
 

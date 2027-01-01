@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kali Fastfetch V3.2.3 — Consolidated Console Renderer & Circular Gauges.
+"""Kali Fastfetch V3.2.4 — Consolidated Console Renderer & Circular Gauges.
 
 Renders Fastfetch JSON telemetry and local Linux sysfs/procfs probes with:
 - Deep Violet -> Dark Purple -> Dark Indigo -> Midnight Blue -> Electric Blue -> Cyan

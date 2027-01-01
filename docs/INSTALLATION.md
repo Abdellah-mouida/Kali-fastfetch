@@ -1,4 +1,4 @@
-# Installation Guide (Kali Fastfetch V3.2.3)
+# Installation Guide (Kali Fastfetch V3.2.4)
 
 ## Requirements
 

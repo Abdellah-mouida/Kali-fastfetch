@@ -1,4 +1,4 @@
-# Configuration Guide (Kali Fastfetch V3.2.3)
+# Configuration Guide (Kali Fastfetch V3.2.4)
 
 ## User Settings (`~/.config/kalifastfetch/config.conf`)
 

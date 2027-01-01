@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kali Fastfetch V3.2.3 — Centered & Full-Screen Live Workstation TUI."""
+"""Kali Fastfetch V3.2.4 — Centered & Full-Screen Live Workstation TUI."""
 
 from dataclasses import dataclass, field
 import fcntl
@@ -33,7 +33,7 @@ from dashboard import (  # noqa: E402
 )
 from telemetry import TelemetryStore  # noqa: E402
 
-APP_VERSION = "3.2.3"
+APP_VERSION = "3.2.4"
 
 PRELAUNCH_TEXT = (
     "\n"
@@ -151,7 +151,7 @@ def read_key(fd: int, timeout: float) -> str | None:
 
 
 def prelaunch_notice(timeout_s: float = 0.25, stream=None, in_fd: int | None = None) -> bool:
-    """Show brief V3.2.3 exit notice in the normal terminal before entering alt-screen."""
+    """Show brief V3.2.4 exit notice in the normal terminal before entering alt-screen."""
     out = stream if stream is not None else sys.stdout
     out.write(PRELAUNCH_TEXT)
     out.flush()
@@ -579,7 +579,7 @@ def _render_fullscreen_body(cols: int, body_h: int, ff: dict, state: TuiState, s
 
 
 def render_frame(cols: int, rows: int, state: TuiState) -> list[str]:
-    """Render the live Kali Fastfetch V3.2.3 dashboard (Centered or Full-Screen)."""
+    """Render the live Kali Fastfetch V3.2.4 dashboard (Centered or Full-Screen)."""
     stylist = Stylist(state.color_mode, state.theme, state.icon_mode)
     asc = stylist.ascii_mode
 

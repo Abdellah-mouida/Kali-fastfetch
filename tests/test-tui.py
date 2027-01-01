@@ -179,7 +179,7 @@ class TestTuiRendering(unittest.TestCase):
         self.assertFalse(proceed)
         out = buf.getvalue()
         for expected in (
-            "KALI FASTFETCH V3.2.3",
+            "KALI FASTFETCH V3.2.4",
             "Press Q at any time to quit and return to your terminal.",
             "Initializing...",
         ):

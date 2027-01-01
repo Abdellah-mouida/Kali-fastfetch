@@ -2,6 +2,12 @@
 
 All notable changes to **Kali Fastfetch** are documented in this file.
 
+## [3.2.4] - 2027-01-01
+
+### Changed
+- **Customized `README.md`**: Redesigned the repository front page with a centered ASCII banner, release/platform/engine/license badges, quick navigation links, feature & control tables, architecture overview, and collapsible CLI reference.
+- **Version Synchronization (`3.2.4`)**: Automatically incremented patch version to `3.2.4` across `bin/fastfetch`, `scripts/tui.py`, `scripts/dashboard.py`, `scripts/animation.sh`, `install.sh`, `config/kalifastfetch.conf`, `README.md`, documentation, and tests.
+
 ## [3.2.3] - 2027-01-01
 
 ### Fixed
