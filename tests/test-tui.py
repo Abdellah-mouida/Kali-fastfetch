@@ -179,7 +179,7 @@ class TestTuiRendering(unittest.TestCase):
         self.assertFalse(proceed)
         out = buf.getvalue()
         for expected in (
-            "KALI FASTFETCH V3.2.2",
+            "KALI FASTFETCH V3.2.3",
             "Press Q at any time to quit and return to your terminal.",
             "Initializing...",
         ):
@@ -268,10 +268,71 @@ class TestTuiRendering(unittest.TestCase):
         lines_help = render_frame(120, 34, st_help)
         self.assertEqual(len(lines_help), 34)
         plain_help = "\n".join(ANSI_RE.sub("", ln) for ln in lines_help)
-        for key_hint in ("Quit", "Refresh", "Help", "Esc"):
+        for key_hint in ("Full-Screen", "Quit", "Refresh", "Help", "Esc", "Layout: Centered"):
             self.assertIn(key_hint, plain_help)
         for removed in ("Animated View", "Normal View", "Pause", "Space"):
             self.assertNotIn(removed, plain_help)
+
+        st_full_help = self._sample_state(show_help=True, fullscreen=True)
+        plain_full_help = "\n".join(ANSI_RE.sub("", ln) for ln in render_frame(120, 34, st_full_help))
+        self.assertIn("Layout: Full-Screen", plain_full_help)
+
+    def test_clock_digit_one_fixed_width_and_transitions(self):
+        from tui import render_large_clock
+
+        st = Stylist("truecolor", "cyber", "nerd")
+        transitions = [
+            "00:00:01", "00:00:09", "00:00:10", "00:00:11",
+            "00:00:19", "00:00:20", "00:00:59", "00:01:00",
+            "01:11:11", "11:11:11", "23:59:51",
+        ]
+        for cols in (50, 51, 80, 160):
+            ref_rows = [ANSI_RE.sub("", r) for r in render_large_clock("00:00:00", cols, st)]
+            base_margin = len(ref_rows[2]) - len(ref_rows[2].lstrip(" "))
+            for hms in transitions:
+                plain = [ANSI_RE.sub("", r) for r in render_large_clock(hms, cols, st)]
+                self.assertEqual(len(plain), 3)
+                self.assertTrue(all(len(p) == cols for p in plain), f"Row width mismatch for {hms} at cols={cols}")
+                # Row 2 base ("▀▀▀") always starts at exact same left margin regardless of digits
+                self.assertEqual(len(plain[2]) - len(plain[2].lstrip(" ")), base_margin)
+                # Rightmost seconds digit ("1") must stay aligned directly over its row-2 base (offset +24..+27)
+                if hms.endswith("1"):
+                    self.assertEqual(plain[0][base_margin + 24 : base_margin + 27], "▄█ ")
+                    self.assertEqual(plain[1][base_margin + 24 : base_margin + 27], " █ ")
+                    self.assertEqual(plain[2][base_margin + 24 : base_margin + 27], "▀▀▀")
+
+    def test_fullscreen_mode_expands_across_viewport_and_keeps_centered_clock(self):
+        st_centered = self._sample_state(fullscreen=False)
+        st_full = self._sample_state(fullscreen=True)
+        for cols, rows in [(200, 48), (150, 40), (115, 32), (80, 28)]:
+            c_lines = render_frame(cols, rows, st_centered)
+            f_lines = render_frame(cols, rows, st_full)
+            self.assertEqual(len(f_lines), rows)
+            for ln in f_lines:
+                self.assertLessEqual(vis_width(ln), cols)
+            f_plain = [ANSI_RE.sub("", ln) for ln in f_lines]
+            c_plain = [ANSI_RE.sub("", ln) for ln in c_lines]
+            joined = "\n".join(f_plain)
+            for sec in ("SYSTEM", "HARDWARE", "NETWORK"):
+                self.assertIn(sec, joined)
+            # Bottom clock remains horizontally centered
+            clock_band = f_plain[-5:-2]
+            self.assertTrue(any(any(ch in ln for ch in ("█", "▀", "▄")) for ln in clock_band))
+            for cln in clock_band:
+                if cln.strip():
+                    l_sp = len(cln) - len(cln.lstrip(" "))
+                    r_sp = len(cln) - len(cln.rstrip(" "))
+                    self.assertLessEqual(abs(l_sp - r_sp), 2)
+            # Full-Screen uses the available viewport edges rather than centering with wide margins
+            def _span(lines_in):
+                ls = [len(ln) - len(ln.lstrip(" \u2800")) for ln in lines_in if ln.strip(" \u2800")]
+                rs = [len(ln.rstrip(" \u2800")) for ln in lines_in if ln.strip(" \u2800")]
+                return (min(ls), max(rs), max(rs) - min(ls)) if (ls and rs) else (0, 0, 0)
+            f_min, _f_max, f_span = _span(f_plain[:-5])
+            _c_min, _c_max, c_span = _span(c_plain[:-5])
+            self.assertLessEqual(f_min, 4)
+            if cols >= 165:
+                self.assertGreater(f_span, c_span + 15)
 
 
 if __name__ == "__main__":

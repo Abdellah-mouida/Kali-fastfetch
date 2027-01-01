@@ -21,10 +21,10 @@ assert_ok() {
   fi
 }
 
-# 1. Single fastfetch entrypoint, V3.2.2 version, & recursion-safe native pass-through
+# 1. Single fastfetch entrypoint, V3.2.3 version, & recursion-safe native pass-through
 assert_ok "bin/fastfetch is executable and bin/kalifastfetch is removed" sh -c 'test -x "$1" && test ! -e "$2"' _ "$CLI" "$ROOT/bin/kalifastfetch"
 assert_ok "--help exits 0" sh -c '"$1" --help >/dev/null' _ "$CLI"
-assert_ok "--version outputs Kali Fastfetch V3.2.2" sh -c '"$1" --version | grep -q "Kali Fastfetch V3.2.2"' _ "$CLI"
+assert_ok "--version outputs Kali Fastfetch V3.2.3" sh -c '"$1" --version | grep -q "Kali Fastfetch V3.2.3"' _ "$CLI"
 assert_ok "--check outputs diagnostics" sh -c '"$1" --check | grep -q "Environment Diagnostics"' _ "$CLI"
 assert_ok "Native pass-through (-s OS --format json) avoids recursion and TUI" sh -c 'PATH="$1/bin:$PATH" "$2" -s OS --format json | python3 -c "import json,sys; d=json.load(sys.stdin); assert isinstance(d,list) and d and d[0].get(\"type\")==\"OS\""' _ "$ROOT" "$CLI"
 assert_ok "Non-TTY pipe runs statically without alt-screen or pre-launch notice" sh -c 'NO_COLOR=1 "$1" | python3 -c "import sys; d=sys.stdin.read(); assert \"\x1b[?1049h\" not in d and \"Initializing...\" not in d and \"SYSTEM\" in d"' _ "$CLI"
@@ -233,19 +233,21 @@ with tempfile.TemporaryDirectory() as tmp_home:
             if not sent_q and b"Press Q at any time to quit" in b"".join(chunks1):
                 os.write(m1, b"q")
                 sent_q = True
-        elif p1.poll() is not None:
+        if sent_q and p1.poll() is not None:
             break
-        elif time.time() - t0 > 4:
+        if p1.poll() is not None:
+            break
+        if time.time() - t0 > 6:
             p1.kill()
             break
     os.close(m1)
     rc1 = p1.wait()
     out1 = b"".join(chunks1).decode("utf-8", errors="replace")
     assert rc1 == 0, f"Pre-launch Q abort rc={rc1}"
-    assert "KALI FASTFETCH V3.2.2" in out1 and "Press Q at any time to quit" in out1
+    assert "KALI FASTFETCH V3.2.3" in out1 and "Press Q at any time to quit" in out1
     assert "\x1b[?1049h" not in out1, "Entered alt-screen after pre-launch Q"
 
-    # Full interactive session: H (Help), Esc (Close Help), R (Refresh), SIGWINCH, Q (Quit)
+    # Full interactive session: F (Full-Screen toggle), H (Help), Esc (Close Help), R (Refresh), SIGWINCH, Q (Quit)
     m2, s2 = pty.openpty()
     fcntl.ioctl(s2, termios.TIOCSWINSZ, struct.pack("HHHH", 46, 160, 0, 0))
     p2 = subprocess.Popen([cli, "--speed", "fast"], stdin=s2, stdout=s2, stderr=s2, env=env, close_fds=True)
@@ -268,20 +270,23 @@ with tempfile.TemporaryDirectory() as tmp_home:
         all_txt = b"".join(chunks2).decode("utf-8", errors="replace")
         if stage == 0 and ("SYSTEM" in all_txt or (now - t_start) > 1.8):
             stage = 1; t_stage = now
-        elif stage == 1 and (now - t_stage) > 0.35:
-            os.write(m2, b"h")
+        elif stage == 1 and (now - t_stage) > 0.25:
+            os.write(m2, b"f")
             stage = 2; t_stage = now
         elif stage == 2 and (now - t_stage) > 0.25:
-            os.write(m2, b"\x1b")
+            os.write(m2, b"h")
             stage = 3; t_stage = now
         elif stage == 3 and (now - t_stage) > 0.25:
+            os.write(m2, b"\x1b")
+            stage = 4; t_stage = now
+        elif stage == 4 and (now - t_stage) > 0.25:
             os.write(m2, b"r")
             fcntl.ioctl(m2, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 115, 0, 0))
             os.kill(p2.pid, signal.SIGWINCH)
-            stage = 4; t_stage = now
-        elif stage == 4 and (now - t_stage) > 0.35:
-            os.write(m2, b"q")
             stage = 5; t_stage = now
+        elif stage == 5 and (now - t_stage) > 0.35:
+            os.write(m2, b"q")
+            stage = 6; t_stage = now
         elif p2.poll() is not None:
             break
         elif (now - t_start) > 8.0:
@@ -298,8 +303,9 @@ with tempfile.TemporaryDirectory() as tmp_home:
         assert sec in plain2, f"Missing consolidated section: {sec}"
     for removed in ("CYBER OPERATIONS", "ENVIRONMENT", "KALI LIVE", "a animated", "space pause"):
         assert removed not in plain2, f"Removed feature leaked into TUI: {removed}"
-    assert "KALI FASTFETCH V3.2.2 // CONTROLS" in plain2, "H did not open Help overlay"
-    assert "r refresh · h help · q quit" in plain2, "Subtle footer missing"
+    assert "KALI FASTFETCH V3.2.3 // CONTROLS" in plain2, "H did not open Help overlay"
+    assert "Layout: Full-Screen" in plain2, "F did not toggle Full-Screen layout"
+    assert "f fullscreen · r refresh · h help · q quit" in plain2, "Subtle footer missing"
 EOF
 
 printf '\nRendering tests: %s passed, %s failed\n' "$PASS" "$FAIL"

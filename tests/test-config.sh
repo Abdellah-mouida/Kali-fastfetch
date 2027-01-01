@@ -36,7 +36,7 @@ for pyf in "$ROOT/scripts/dashboard.py" "$ROOT/scripts/telemetry.py" "$ROOT/scri
 done
 
 assert_ok "Legacy bin/kalifastfetch is removed" test ! -e "$ROOT/bin/kalifastfetch"
-assert_ok "V3.2.2 version synchronized across entrypoint, tui, installer, and changelog" sh -c 'grep -q "KFF_VERSION=\"3.2.2\"" "$1/bin/fastfetch" && grep -q "APP_VERSION = \"3.2.2\"" "$1/scripts/tui.py" && grep -q "KFF_VERSION=\"3.2.2\"" "$1/install.sh" && grep -q "## \[3.2.2\]" "$1/CHANGELOG.md"' _ "$ROOT"
+assert_ok "V3.2.3 version synchronized across entrypoint, tui, installer, and changelog" sh -c 'grep -q "KFF_VERSION=\"3.2.3\"" "$1/bin/fastfetch" && grep -q "APP_VERSION = \"3.2.3\"" "$1/scripts/tui.py" && grep -q "KFF_VERSION=\"3.2.3\"" "$1/install.sh" && grep -q "## \[3.2.3\]" "$1/CHANGELOG.md"' _ "$ROOT"
 
 # 2. Zsh syntax compatibility check if zsh is installed
 if command -v zsh >/dev/null 2>&1; then
