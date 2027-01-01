@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kali Fastfetch V3.2.2 — Consolidated Console Renderer & Circular Gauges.
+"""Kali Fastfetch V3.2.3 — Consolidated Console Renderer & Circular Gauges.
 
 Renders Fastfetch JSON telemetry and local Linux sysfs/procfs probes with:
 - Deep Violet -> Dark Purple -> Dark Indigo -> Midnight Blue -> Electric Blue -> Cyan
@@ -485,10 +485,11 @@ def render_circular_gauge(
     stylist: Stylist,
     kind: str = "memory",
     prominent: bool = False,
+    large: bool = False,
 ) -> list[str]:
-    """Reusable circular consumption indicator (4 rows tall, consistent proportions).
+    """Reusable circular consumption indicator (4 rows standard, or 6 rows when large=True).
 
-    Truecolor/Unicode renders a 6x3 Braille dot-matrix ring (12x12 pixel aspect -> true circle)
+    Truecolor/Unicode renders a 6x3 (12x12 dot) or 10x5 (20x20 dot) Braille dot-matrix ring
     with thin empty track (`0%`), smooth clockwise proportional arc (`1..99%`), full luminous
     ring (`100%`), exact percentage centered inside the ring, and a bold label underneath.
     ASCII mode renders a compact circular parenthesized gauge without rectangular bars.
@@ -496,20 +497,30 @@ def render_circular_gauge(
     pct_val = 0.0 if pct is None else max(0.0, min(100.0, float(pct)))
     stops, accent_rgb, pct_rgb = metric_palette(kind, pct_val)
     center_txt = " N/A" if pct is None else f"{int(round(pct_val)):3d}%"
-    lbl_txt = label[:6].center(6)
+    w_cells, h_cells = (10, 5) if large else (6, 3)
+    lbl_txt = label[:w_cells].center(w_cells)
 
     if stylist.ascii_mode:
-        ring_w = 7
+        ring_w = 9 if large else 7
         if pct is None:
-            arc_top, arc_bot = " .---. ", " '---' "
+            arc_top, arc_bot = ("  .---.  ", "  '---'  ") if large else (" .---. ", " '---' ")
         else:
             filled = int(round((pct_val / 100.0) * 6))
             top_dots = "*" * min(3, filled) + "." * max(0, 3 - filled)
             bot_dots = "*" * max(0, filled - 3) + "." * max(0, 6 - max(3, filled))
-            arc_top = f" .{top_dots}. "
-            arc_bot = f" '{bot_dots}' "
-        mid = f"({center_txt[:4]}) "
-        lbl_a = label[:7].center(ring_w)
+            arc_top = f" .{top_dots}. ".center(ring_w)
+            arc_bot = f" '{bot_dots}' ".center(ring_w)
+        mid = f"( {center_txt[:4]} )".center(ring_w) if large else f"({center_txt[:4]}) "
+        lbl_a = label[:ring_w].center(ring_w)
+        if large:
+            return [
+                pad_vis(arc_top, ring_w),
+                pad_vis(" /     \\ ", ring_w),
+                pad_vis(mid, ring_w),
+                pad_vis(" \\     / ", ring_w),
+                pad_vis(arc_bot, ring_w),
+                pad_vis(lbl_a, ring_w),
+            ]
         return [
             pad_vis(arc_top, ring_w),
             pad_vis(mid, ring_w),
@@ -517,24 +528,26 @@ def render_circular_gauge(
             pad_vis(lbl_a, ring_w),
         ]
 
-    w_cells, h_cells = 6, 3
     px_w, px_h = w_cells * 2, h_cells * 4
     cx, cy = (px_w - 1) / 2.0, (px_h - 1) / 2.0
     r_outer = min(cx, cy) + 0.2
-    r_track_in = r_outer - 0.85
-    r_fill_in = r_outer - (2.35 if prominent else 2.15)
+    r_track_in = r_outer - (1.15 if large else 0.85)
+    r_fill_in = r_outer - ((3.1 if prominent else 2.7) if large else (2.35 if prominent else 2.15))
     dot_bits = (
         (0, 0, 0x01), (0, 1, 0x02), (0, 2, 0x04), (0, 3, 0x40),
         (1, 0, 0x08), (1, 1, 0x10), (1, 2, 0x20), (1, 3, 0x80),
     )
 
+    mid_row = h_cells // 2
+    txt_c0 = (w_cells - 4) // 2
+    txt_c1 = txt_c0 + 3
     track_rgb = PALETTE["dark_indigo"] if prominent else PALETTE["dim_track"]
     rows: list[str] = []
     for cy_c in range(h_cells):
         parts: list[str] = []
         for cx_c in range(w_cells):
-            if cy_c == 1 and 1 <= cx_c <= 4:
-                ch = center_txt[cx_c - 1]
+            if cy_c == mid_row and txt_c0 <= cx_c <= txt_c1:
+                ch = center_txt[cx_c - txt_c0]
                 col = PALETTE["muted"] if pct is None else pct_rgb
                 parts.append(stylist.paint(ch, col, bold=(pct is not None)))
                 continue
@@ -576,12 +589,18 @@ def render_circular_gauge_cluster(
     avail_w: int,
     stylist: Stylist,
     indent: str = "  ",
+    large: bool = False,
+    max_gap: int = 5,
 ) -> list[str]:
     """Arrange consistent circular gauges horizontally (wrapping cleanly if needed)."""
     if not gauges:
         return []
-    blocks = [render_circular_gauge(pct, lbl, stylist, kind=kind, prominent=prom) for lbl, pct, kind, prom in gauges]
+    blocks = [
+        render_circular_gauge(pct, lbl, stylist, kind=kind, prominent=prom, large=large)
+        for lbl, pct, kind, prom in gauges
+    ]
     blk_w = max(vis_width(b[0]) for b in blocks)
+    blk_h = len(blocks[0])
     indent_w = vis_width(indent)
     usable = max(blk_w, avail_w - indent_w)
 
@@ -594,11 +613,11 @@ def render_circular_gauge_cluster(
     for start in range(0, len(blocks), per_row):
         chunk = blocks[start : start + per_row]
         if len(chunk) > 1:
-            gap_w = min(5, max(2, (usable - len(chunk) * blk_w) // max(1, len(chunk) - 1)))
+            gap_w = min(max_gap, max(2, (usable - len(chunk) * blk_w) // max(1, len(chunk) - 1)))
         else:
             gap_w = 0
         gap = " " * gap_w
-        for r in range(4):
+        for r in range(blk_h):
             out.append(indent + gap.join(pad_vis(b[r], blk_w) for b in chunk))
         if start + per_row < len(blocks):
             out.append("")
@@ -704,15 +723,16 @@ def _fmt_bps(bps: float) -> str:
     return f"{mbps:.1f} MB/s"
 
 
-def build_console_panel(
+def build_console_sections(
     data: dict,
     panel_w: int,
     stylist: Stylist,
     show_ip: bool,
     live: dict | None = None,
     compact_rows: bool = False,
-) -> list[str]:
-    """Build consolidated 3-section console (SYSTEM, HARDWARE, NETWORK) with bold titles/labels."""
+    large_gauges: bool = False,
+) -> dict[str, list[str]]:
+    """Build consolidated masthead + SYSTEM, HARDWARE, NETWORK section blocks."""
     ic = ICONS[stylist.icon_mode]
     asc = stylist.ascii_mode
     vsep_ch = "|" if asc else "│"
@@ -743,7 +763,7 @@ def build_console_panel(
     wm_str = wm_res.get("prettyName", "")
     proto = wm_res.get("protocolName") or os.environ.get("XDG_SESSION_TYPE", "")
     de_wm = " / ".join(x for x in [de_str, wm_str] if x) or "Headless / TTY"
-    if proto and panel_w >= 54:
+    if proto and panel_w >= 46:
         de_wm = f"{de_wm} ({proto})"
 
     sh_res = data.get("Shell", {})
@@ -770,7 +790,7 @@ def build_console_panel(
             vals = [float(v) for v in cpu_usage_list if isinstance(v, (int, float))]
             if vals:
                 cpu_pct = sum(vals) / len(vals)
-    cpu_name = f"{cpu_base} ({cores_l}c)" if (cores_l and panel_w >= 54) else cpu_base
+    cpu_name = f"{cpu_base} ({cores_l}c)" if (cores_l and panel_w >= 46) else cpu_base
     cpu_disp = f"{cpu_name} · {float(cpu_pct):.1f}%" if cpu_pct is not None else cpu_name
 
     gpu_list = data.get("GPU", [])
@@ -829,7 +849,8 @@ def build_console_panel(
     if bat_cap is None and isinstance(data.get("Battery"), list) and data["Battery"]:
         b0 = data["Battery"][0]
         bat_cap = float(b0.get("capacity") or 0.0)
-        bat_st = ", ".join(b0.get("status", [])) or "Present"
+        raw_st = b0.get("status", [])
+        bat_st = ", ".join(raw_st) if isinstance(raw_st, list) else str(raw_st or "Present")
     env_hw_parts: list[str] = []
     if temp_c is not None:
         env_hw_parts.append(f"{temp_c:.1f}°C")
@@ -899,9 +920,6 @@ def build_console_panel(
         t_part = stylist.gradient_text(title, HEADING_STOPS, bold=True)
         return f"  {g_part} {t_part}"
 
-    lines: list[str] = []
-
-    # Clean masthead (negative space, no horizontal divider lines)
     id_line = (
         "  "
         + stylist.paint(ic["user"] + " ", PALETTE["magenta"], bold=True)
@@ -910,31 +928,28 @@ def build_console_panel(
         + stylist.paint(host_name, PALETTE["violet"], bold=True)
         + (f"  {stylist.paint('ROOT', PALETTE['crimson'], bold=True)}" if uid == 0 else "")
     )
-    lines.append(id_line)
-    if not compact_rows:
-        lines.append("")
 
-    # 1. SYSTEM
-    lines.append(section_hdr("SYSTEM", ic["system"], PALETTE["cyan"]))
-    lines.append(format_row(ic["system"], "OS", stylist.paint(os_disp, val_col, bold=True), PALETTE["cyan"], PALETTE["kali_blue"]))
-    lines.append(format_row(ic["kernel"], "Kernel", stylist.paint(kern_str, val_col), PALETTE["kali_blue"], PALETTE["midnight_blue"]))
-    lines.append(format_row(ic["desktop"], "Desktop", stylist.paint(de_wm, sec_val_col), PALETTE["violet"], PALETTE["dark_indigo"]))
-    lines.append(format_row(ic["shell"], "Shell", stylist.paint(sh_str, PALETTE["cyan"], bold=True), PALETTE["magenta"], PALETTE["kali_blue"]))
-    lines.append(format_row(ic["uptime"], "Uptime", stylist.paint(up_str, sec_val_col), PALETTE["kali_blue"], PALETTE["dark_indigo"]))
-    if not compact_rows:
-        lines.append("")
+    sys_lines = [
+        section_hdr("SYSTEM", ic["system"], PALETTE["cyan"]),
+        format_row(ic["system"], "OS", stylist.paint(os_disp, val_col, bold=True), PALETTE["cyan"], PALETTE["kali_blue"]),
+        format_row(ic["kernel"], "Kernel", stylist.paint(kern_str, val_col), PALETTE["kali_blue"], PALETTE["midnight_blue"]),
+        format_row(ic["desktop"], "Desktop", stylist.paint(de_wm, sec_val_col), PALETTE["violet"], PALETTE["dark_indigo"]),
+        format_row(ic["shell"], "Shell", stylist.paint(sh_str, PALETTE["cyan"], bold=True), PALETTE["magenta"], PALETTE["kali_blue"]),
+        format_row(ic["uptime"], "Uptime", stylist.paint(up_str, sec_val_col), PALETTE["kali_blue"], PALETTE["dark_indigo"]),
+    ]
 
-    # 2. HARDWARE (all specs + reusable circular utilization gauges unified inside one section)
-    lines.append(section_hdr("HARDWARE", ic["hardware"], PALETTE["violet"]))
-    lines.append(format_row(ic["cpu"], "CPU", stylist.paint(cpu_disp, val_col), PALETTE["kali_blue"], PALETTE["kali_blue"]))
-    lines.append(format_row(ic["gpu"], "GPU", stylist.paint(gpu_disp, val_col if gpu_extras else sec_val_col), PALETTE["magenta"], PALETTE["dark_indigo"]))
-    lines.append(format_row(ic["ram"], "RAM", stylist.paint(ram_disp, PALETTE["cyan"] if mem_pct < 80 else PALETTE["yellow"], bold=True), PALETTE["cyan"], PALETTE["kali_blue"]))
-    lines.append(format_row(ic["swap"], "Swap", stylist.paint(swap_disp, sec_val_col), PALETTE["dark_purple"], PALETTE["dark_indigo"]))
-    lines.append(format_row(ic["disk"], "Storage", stylist.paint(disk_disp, sec_val_col), PALETTE["kali_blue"], PALETTE["midnight_blue"]))
+    hw_lines = [
+        section_hdr("HARDWARE", ic["hardware"], PALETTE["violet"]),
+        format_row(ic["cpu"], "CPU", stylist.paint(cpu_disp, val_col), PALETTE["kali_blue"], PALETTE["kali_blue"]),
+        format_row(ic["gpu"], "GPU", stylist.paint(gpu_disp, val_col if gpu_extras else sec_val_col), PALETTE["magenta"], PALETTE["dark_indigo"]),
+        format_row(ic["ram"], "RAM", stylist.paint(ram_disp, PALETTE["cyan"] if mem_pct < 80 else PALETTE["yellow"], bold=True), PALETTE["cyan"], PALETTE["kali_blue"]),
+        format_row(ic["swap"], "Swap", stylist.paint(swap_disp, sec_val_col), PALETTE["dark_purple"], PALETTE["dark_indigo"]),
+        format_row(ic["disk"], "Storage", stylist.paint(disk_disp, sec_val_col), PALETTE["kali_blue"], PALETTE["midnight_blue"]),
+    ]
     if power_disp:
         p_lbl = "Thermal" if temp_c is not None else "Power"
         p_ic = ic["thermal"] if temp_c is not None else ic["battery"]
-        lines.append(format_row(p_ic, p_lbl, stylist.paint(power_disp, sec_val_col), PALETTE["violet"], PALETTE["dark_indigo"]))
+        hw_lines.append(format_row(p_ic, p_lbl, stylist.paint(power_disp, sec_val_col), PALETTE["violet"], PALETTE["dark_indigo"]))
 
     gauges: list[tuple[str, float | None, str, bool]] = [
         ("RAM", mem_pct if mem_tot > 0 else None, "memory", True),
@@ -949,10 +964,7 @@ def build_console_panel(
     if bat_cap is not None and len(gauges) < 5:
         gauges.append(("PWR", bat_cap, "power", False))
 
-    if not compact_rows:
-        lines.append("")
     if compact_rows:
-        # Use 1-row Unicode circular dials when terminal height is tight (<30 rows) so zero rows clip
         g_parts = []
         for lbl, pct, kind, prom in gauges:
             if pct is None:
@@ -966,7 +978,6 @@ def build_console_panel(
                 f"{stylist.paint(dial, accent_rgb, bold=True)} {stylist.paint(lbl, PALETTE['cyan'] if prom else PALETTE['light_gray'], bold=True)} {stylist.paint(f'{int(round(pct))}%', pct_rgb, bold=True)}"
             )
         if g_parts:
-            # Fit within avail_val_w without truncating gauge percentage
             joined = ""
             for gp in g_parts:
                 cand = f"{joined}  {gp}" if joined else gp
@@ -974,13 +985,20 @@ def build_console_panel(
                     joined = cand
                 else:
                     break
-            lines.append(format_row(ic["ram"], "Load", joined or g_parts[0], PALETTE["cyan"], PALETTE["kali_blue"]))
+            hw_lines.append(format_row(ic["ram"], "Load", joined or g_parts[0], PALETTE["cyan"], PALETTE["kali_blue"]))
+        gauge_lines: list[str] = []
     else:
-        lines.extend(render_circular_gauge_cluster(gauges, panel_w, stylist, indent="  "))
-        lines.append("")
+        gauge_lines = render_circular_gauge_cluster(
+            gauges,
+            panel_w,
+            stylist,
+            indent="  ",
+            large=large_gauges,
+            max_gap=8 if large_gauges else 5,
+        )
+        hw_lines.append("")
+        hw_lines.extend(gauge_lines)
 
-    # 3. NETWORK
-    lines.append(section_hdr("NETWORK", ic["network"], PALETTE["magenta"]))
     if net_conn and ifname:
         iface_val = stylist.paint(ifname, PALETTE["cyan"], bold=True)
         st_val = stylist.paint(f"ONLINE · {link_desc}", PALETTE["green"], bold=True)
@@ -994,12 +1012,45 @@ def build_console_panel(
         ul_val = stylist.paint("0 B/s", PALETTE["muted"])
         ip_val = stylist.paint("N/A", PALETTE["muted"])
 
-    lines.append(format_row(ic["iface"], "Interface", iface_val, PALETTE["cyan"], PALETTE["kali_blue"]))
-    lines.append(format_row(ic["wifi"], "Status", st_val, PALETTE["magenta"], PALETTE["dark_indigo"]))
-    lines.append(format_row(ic["download"], "Download", dl_val, PALETTE["cyan"], PALETTE["midnight_blue"]))
-    lines.append(format_row(ic["upload"], "Upload", ul_val, PALETTE["violet"], PALETTE["dark_indigo"]))
-    lines.append(format_row(ic["ip"], "IP", ip_val, PALETTE["kali_blue"], PALETTE["kali_blue"]))
+    net_lines = [
+        section_hdr("NETWORK", ic["network"], PALETTE["magenta"]),
+        format_row(ic["iface"], "Interface", iface_val, PALETTE["cyan"], PALETTE["kali_blue"]),
+        format_row(ic["wifi"], "Status", st_val, PALETTE["magenta"], PALETTE["dark_indigo"]),
+        format_row(ic["download"], "Download", dl_val, PALETTE["cyan"], PALETTE["midnight_blue"]),
+        format_row(ic["upload"], "Upload", ul_val, PALETTE["violet"], PALETTE["dark_indigo"]),
+        format_row(ic["ip"], "IP", ip_val, PALETTE["kali_blue"], PALETTE["kali_blue"]),
+    ]
 
+    return {
+        "identity": [id_line],
+        "system": sys_lines,
+        "hardware": hw_lines,
+        "network": net_lines,
+        "gauges": gauge_lines,
+    }
+
+
+def build_console_panel(
+    data: dict,
+    panel_w: int,
+    stylist: Stylist,
+    show_ip: bool,
+    live: dict | None = None,
+    compact_rows: bool = False,
+) -> list[str]:
+    """Build consolidated 3-section console (SYSTEM, HARDWARE, NETWORK) with bold titles/labels."""
+    secs = build_console_sections(data, panel_w, stylist, show_ip, live=live, compact_rows=compact_rows)
+    lines: list[str] = []
+    lines.extend(secs["identity"])
+    if not compact_rows:
+        lines.append("")
+    lines.extend(secs["system"])
+    if not compact_rows:
+        lines.append("")
+    lines.extend(secs["hardware"])
+    if not compact_rows:
+        lines.append("")
+    lines.extend(secs["network"])
     return lines
 
 

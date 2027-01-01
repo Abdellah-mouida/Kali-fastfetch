@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kali Fastfetch V3.2.2 — Centered Live Workstation TUI."""
+"""Kali Fastfetch V3.2.3 — Centered & Full-Screen Live Workstation TUI."""
 
 from dataclasses import dataclass, field
 import fcntl
@@ -23,6 +23,7 @@ from dashboard import (  # noqa: E402
     PALETTE,
     Stylist,
     build_console_panel,
+    build_console_sections,
     colorize_dragon,
     lerp,
     pad_vis,
@@ -32,7 +33,7 @@ from dashboard import (  # noqa: E402
 )
 from telemetry import TelemetryStore  # noqa: E402
 
-APP_VERSION = "3.2.2"
+APP_VERSION = "3.2.3"
 
 PRELAUNCH_TEXT = (
     "\n"
@@ -83,6 +84,7 @@ class TuiState:
     speed: str = "normal"
     show_ip: bool = False
     show_help: bool = False
+    fullscreen: bool = False
     tick: int = 0
     scroll: int = 0
     ff_data: dict = field(default_factory=dict)
@@ -149,7 +151,7 @@ def read_key(fd: int, timeout: float) -> str | None:
 
 
 def prelaunch_notice(timeout_s: float = 0.25, stream=None, in_fd: int | None = None) -> bool:
-    """Show brief V3.2.2 exit notice in the normal terminal before entering alt-screen."""
+    """Show brief V3.2.3 exit notice in the normal terminal before entering alt-screen."""
     out = stream if stream is not None else sys.stdout
     out.write(PRELAUNCH_TEXT)
     out.flush()
@@ -360,8 +362,7 @@ def render_large_clock(hms: str, cols: int, stylist: Stylist) -> list[str]:
 
     stops = [PALETTE["violet"], PALETTE["kali_blue"], PALETTE["cyan"]]
     styled_rows: list[str] = []
-    for r, plain_row in enumerate(raw_rows):
-        row_s = plain_row.rstrip()
+    for r, row_s in enumerate(raw_rows):
         if stylist.color_mode == "truecolor":
             parts: list[str] = []
             last_rgb = None
@@ -387,16 +388,16 @@ def render_large_clock(hms: str, cols: int, stylist: Stylist) -> list[str]:
 
 def render_footer(cols: int, stylist: Stylist) -> str:
     hint_txt = (
-        f"KALI FASTFETCH V{APP_VERSION}  ·  r refresh · h help · q quit"
-        if cols >= 58
-        else "r refresh · h help · q quit"
+        f"KALI FASTFETCH V{APP_VERSION}  ·  f fullscreen · r refresh · h help · q quit"
+        if cols >= 70
+        else "f full · r refresh · h help · q quit"
     )
     return _center_text(stylist.dim(hint_txt, (84, 80, 134)), cols)
 
 
 def overlay_help(base_lines: list[str], cols: int, rows: int, state: TuiState, stylist: Stylist) -> list[str]:
     asc = stylist.ascii_mode
-    box_w = min(cols - 4, 54)
+    box_w = min(cols - 4, 58)
     if box_w < 30 or rows < 12:
         return base_lines
 
@@ -405,6 +406,7 @@ def overlay_help(base_lines: list[str], cols: int, rows: int, state: TuiState, s
     inner_w = box_w - 2
 
     items = [
+        ("F", "Toggle Full-Screen / Centered layout"),
         ("Q / Ctrl+C", "Quit and restore terminal"),
         ("R", "Refresh system telemetry"),
         ("H", "Show or toggle Help overlay"),
@@ -428,7 +430,8 @@ def overlay_help(base_lines: list[str], cols: int, rows: int, state: TuiState, s
         modal.append(stylist.paint(vt, PALETTE["violet"]) + row_fit + stylist.paint(vt, PALETTE["violet"]))
 
     modal.append(stylist.paint(vt, PALETTE["violet"]) + (" " * inner_w) + stylist.paint(vt, PALETTE["violet"]))
-    meta = f"  Theme: {state.theme}  Icons: {state.icon_mode}  Color: {state.color_mode}"
+    layout_lbl = "Full-Screen" if state.fullscreen else "Centered"
+    meta = f"  Layout: {layout_lbl}  Theme: {state.theme}  Icons: {state.icon_mode}"
     modal.append(stylist.paint(vt, PALETTE["violet"]) + _fit_line(stylist.paint(meta, PALETTE["muted"]), inner_w, asc) + stylist.paint(vt, PALETTE["violet"]))
     modal.append(stylist.paint(bl + hz * inner_w + br, PALETTE["violet"]))
 
@@ -442,8 +445,141 @@ def overlay_help(base_lines: list[str], cols: int, rows: int, state: TuiState, s
     return out
 
 
+def _compose_side_by_side(left_col: list[str], right_col: list[str], left_w: int, gap_w: int, right_w: int, blank_left_ch: str = " ") -> list[str]:
+    l_top = max(0, (len(right_col) - len(left_col)) // 2)
+    r_top = max(0, (len(left_col) - len(right_col)) // 2)
+    tot_h = max(len(left_col) + l_top, len(right_col) + r_top)
+    blank_l = blank_left_ch * left_w
+    neg_gap = " " * gap_w
+    out: list[str] = []
+    for r in range(tot_h):
+        li, ri = r - l_top, r - r_top
+        ls = pad_vis(left_col[li], left_w) if 0 <= li < len(left_col) else blank_l
+        rs = pad_vis(right_col[ri], right_w) if 0 <= ri < len(right_col) else (" " * right_w)
+        out.append(f"{ls}{neg_gap}{rs}")
+    return out
+
+
+def _render_fullscreen_body(cols: int, body_h: int, ff: dict, state: TuiState, stylist: Stylist) -> list[str]:
+    """Distribute logo, SYSTEM, HARDWARE (with large circular gauges), and NETWORK across full viewport."""
+    outer = 2 if cols >= 80 else 1
+    usable_w = max(36, cols - outer * 2)
+
+    dragon_src: list[str] = []
+    if state.dragon_full and cols >= 134 and body_h >= 33:
+        dragon_src = state.dragon_full
+    elif state.dragon_compact and cols >= 84 and body_h >= 20:
+        dragon_src = state.dragon_compact
+
+    if dragon_src:
+        dw = max(len(x) for x in dragon_src)
+        d_col = render_animated_kali_logo(dragon_src, state.tick, state.logo_scheme, stylist)
+        gap_d = max(4, min(10, (usable_w - dw) // 16))
+        rem_w = usable_w - dw - gap_d
+        if rem_w >= 86 and body_h >= 20:
+            # 2-column info region beside the animated dragon:
+            # Left info col: Identity + SYSTEM + NETWORK; Right info col: HARDWARE + large gauges
+            col_gap = max(3, min(8, rem_w // 18))
+            col1_w = max(38, int((rem_w - col_gap) * 0.45))
+            col2_w = max(44, rem_w - col_gap - col1_w)
+            compact_rows = body_h < 27
+            large_gauges = body_h >= 28 and col2_w >= 46
+            s1 = build_console_sections(ff, col1_w, stylist, state.show_ip, live=state.live, compact_rows=compact_rows, large_gauges=False)
+            s2 = build_console_sections(ff, col2_w, stylist, state.show_ip, live=state.live, compact_rows=compact_rows, large_gauges=large_gauges)
+            mid_gap = max(1, (len(d_col) - len(s1["identity"]) - len(s1["system"]) - len(s1["network"])) // 2) if body_h >= 26 else 1
+            col1 = s1["identity"] + ([""] * max(1, min(3, mid_gap // 2))) + s1["system"] + ([""] * max(1, min(4, mid_gap))) + s1["network"]
+            col2 = s2["hardware"]
+            info_block = _compose_side_by_side(col1, col2, col1_w, col_gap, col2_w, blank_left_ch=" ")
+            body_lines = _compose_side_by_side(d_col, info_block, dw, gap_d, col1_w + col_gap + col2_w, blank_left_ch="\u2800")
+            body_lines = [(" " * outer) + ln for ln in body_lines]
+        elif rem_w >= 40:
+            # Wide enough for dragon + panel; expand gap and panel width to fill full viewport cleanly
+            extra_w = max(0, rem_w - 68)
+            gap_d = min(14, gap_d + extra_w // 4)
+            panel_w = usable_w - dw - gap_d
+            sec_gap = 2 if body_h >= 38 else 1
+            large_gauges = body_h >= 34 and panel_w >= 54
+            secs = build_console_sections(ff, panel_w, stylist, state.show_ip, live=state.live, compact_rows=False, large_gauges=large_gauges)
+            panel = (
+                secs["identity"]
+                + ([""] * sec_gap)
+                + secs["system"]
+                + ([""] * sec_gap)
+                + secs["hardware"]
+                + ([""] * sec_gap)
+                + secs["network"]
+            )
+            if len(panel) > body_h and large_gauges:
+                secs = build_console_sections(ff, panel_w, stylist, state.show_ip, live=state.live, compact_rows=False, large_gauges=False)
+                panel = (
+                    secs["identity"]
+                    + ([""] * sec_gap)
+                    + secs["system"]
+                    + ([""] * sec_gap)
+                    + secs["hardware"]
+                    + ([""] * sec_gap)
+                    + secs["network"]
+                )
+            if len(panel) > body_h:
+                panel = secs["identity"] + [""] + secs["system"] + [""] + secs["hardware"] + [""] + secs["network"]
+            if len(panel) > body_h:
+                secs = build_console_sections(ff, panel_w, stylist, state.show_ip, live=state.live, compact_rows=True)
+                panel = secs["identity"] + [""] + secs["system"] + [""] + secs["hardware"] + [""] + secs["network"]
+            if len(panel) > body_h:
+                panel = secs["identity"] + secs["system"] + secs["hardware"] + secs["network"]
+            if len(panel) > body_h:
+                panel = panel[:body_h]
+            body_lines = _compose_side_by_side(d_col, panel, dw, gap_d, panel_w, blank_left_ch="\u2800")
+            body_lines = [(" " * outer) + ln for ln in body_lines]
+        else:
+            dragon_src = []
+
+    if not dragon_src:
+        if usable_w >= 88:
+            # 2-column full-width layout (with optional compact dragon centered above)
+            col_gap = max(4, min(10, usable_w // 14))
+            col1_w = max(38, int((usable_w - col_gap) * 0.45))
+            col2_w = max(44, usable_w - col_gap - col1_w)
+            compact_rows = body_h < 22
+            large_gauges = body_h >= 24 and col2_w >= 46
+            s1 = build_console_sections(ff, col1_w, stylist, state.show_ip, live=state.live, compact_rows=compact_rows, large_gauges=False)
+            s2 = build_console_sections(ff, col2_w, stylist, state.show_ip, live=state.live, compact_rows=compact_rows, large_gauges=large_gauges)
+            col1 = s1["identity"] + [""] + s1["system"] + ["", ""] + s1["network"]
+            col2 = s2["hardware"]
+            grid = _compose_side_by_side(col1, col2, col1_w, col_gap, col2_w, blank_left_ch=" ")
+            body_lines = []
+            if state.dragon_compact and body_h >= len(grid) + len(state.dragon_compact) + 2:
+                d_col = render_animated_kali_logo(state.dragon_compact, state.tick, state.logo_scheme, stylist)
+                d_w = max(len(x) for x in state.dragon_compact)
+                d_pad = " " * max(0, (cols - d_w) // 2)
+                body_lines.extend([d_pad + ln for ln in d_col])
+                body_lines.append("")
+            body_lines.extend([(" " * outer) + ln for ln in grid])
+        else:
+            # Compact width (e.g. 80x28): try standard circular gauges first, fall back to tight spacing before shrinking gauges
+            secs = build_console_sections(ff, usable_w, stylist, state.show_ip, live=state.live, compact_rows=False, large_gauges=False)
+            panel = secs["identity"] + [""] + secs["system"] + [""] + secs["hardware"] + [""] + secs["network"]
+            if len(panel) > body_h:
+                panel = secs["identity"] + secs["system"] + secs["hardware"] + secs["network"]
+            if len(panel) > body_h:
+                secs = build_console_sections(ff, usable_w, stylist, state.show_ip, live=state.live, compact_rows=True)
+                panel = secs["identity"] + [""] + secs["system"] + [""] + secs["hardware"] + [""] + secs["network"]
+            if len(panel) > body_h:
+                panel = secs["identity"] + secs["system"] + secs["hardware"] + secs["network"]
+            body_lines = []
+            if state.dragon_compact and body_h >= len(panel) + len(state.dragon_compact) + 2 and cols >= 56:
+                d_col = render_animated_kali_logo(state.dragon_compact, state.tick, state.logo_scheme, stylist)
+                d_w = max(len(x) for x in state.dragon_compact)
+                d_pad = " " * max(0, (cols - d_w) // 2)
+                body_lines.extend([d_pad + ln for ln in d_col])
+                body_lines.append("")
+            body_lines.extend([(" " * outer) + pad_vis(ln, usable_w) for ln in panel])
+
+    return body_lines
+
+
 def render_frame(cols: int, rows: int, state: TuiState) -> list[str]:
-    """Render the single unified, centered Kali Fastfetch V3.2.2 dashboard."""
+    """Render the live Kali Fastfetch V3.2.3 dashboard (Centered or Full-Screen)."""
     stylist = Stylist(state.color_mode, state.theme, state.icon_mode)
     asc = stylist.ascii_mode
 
@@ -455,52 +591,46 @@ def render_frame(cols: int, rows: int, state: TuiState) -> list[str]:
     body_h = max(4, rows - footer_h - clock_h - clock_gap)
 
     ff = _merge_live_into_ff(state)
-    dragon_src: list[str] = []
-    if state.dragon_full and cols >= 146 and body_h >= 33:
-        dragon_src = state.dragon_full
-    elif state.dragon_compact and cols >= 96 and body_h >= 20:
-        dragon_src = state.dragon_compact
 
-    composition: list[str] = []
-    if dragon_src:
-        dw = max(len(x) for x in dragon_src)
-        gap = 5 if cols >= (dw + 78) else 3
-        pw = min(72, cols - dw - gap - 4)
-        if pw >= 42:
-            compact_rows = body_h < 30
-            panel = build_console_panel(ff, pw, stylist, state.show_ip, live=state.live, compact_rows=compact_rows)
-            if len(panel) > body_h - 2 and not compact_rows:
-                panel = build_console_panel(ff, pw, stylist, state.show_ip, live=state.live, compact_rows=True)
-            # If compact_rows still exceeds body_h (e.g. 115x28), compute tightest panel that fits cleanly
-            if len(panel) > body_h and body_h >= 24:
-                panel = panel[:body_h]
-            d_col = render_animated_kali_logo(dragon_src, state.tick, state.logo_scheme, stylist)
-            d_top = max(0, (len(panel) - len(d_col)) // 2)
-            p_top = max(0, (len(d_col) - len(panel)) // 2)
-            tot_h = max(len(d_col) + d_top, len(panel) + p_top)
-            blank_d = "\u2800" * dw
-            neg_gap = " " * gap
-            for r in range(tot_h):
-                di, pi = r - d_top, r - p_top
-                ls = d_col[di] if 0 <= di < len(d_col) else blank_d
-                rs = pad_vis(panel[pi], pw) if 0 <= pi < len(panel) else (" " * pw)
-                composition.append(f"{ls}{neg_gap}{rs}")
+    if state.fullscreen:
+        centered_comp = _render_fullscreen_body(cols, body_h, ff, state, stylist)
+    else:
+        dragon_src: list[str] = []
+        if state.dragon_full and cols >= 146 and body_h >= 33:
+            dragon_src = state.dragon_full
+        elif state.dragon_compact and cols >= 96 and body_h >= 20:
+            dragon_src = state.dragon_compact
 
-    if not composition:
-        panel_w = min(74, max(36, cols - 4))
-        compact_rows = body_h < 28
-        panel = build_console_panel(ff, panel_w, stylist, state.show_ip, live=state.live, compact_rows=compact_rows)
-        if state.dragon_compact and body_h >= len(panel) + len(state.dragon_compact) + 3 and cols >= 56:
-            d_col = render_animated_kali_logo(state.dragon_compact, state.tick, state.logo_scheme, stylist)
-            d_w = max(len(x) for x in state.dragon_compact)
-            d_pad = " " * max(0, (panel_w - d_w) // 2)
-            composition.extend([d_pad + ln for ln in d_col])
-            composition.append("")
-        composition.extend([pad_vis(ln, panel_w) for ln in panel])
+        composition: list[str] = []
+        if dragon_src:
+            dw = max(len(x) for x in dragon_src)
+            gap = 5 if cols >= (dw + 78) else 3
+            pw = min(72, cols - dw - gap - 4)
+            if pw >= 42:
+                compact_rows = body_h < 30
+                panel = build_console_panel(ff, pw, stylist, state.show_ip, live=state.live, compact_rows=compact_rows)
+                if len(panel) > body_h - 2 and not compact_rows:
+                    panel = build_console_panel(ff, pw, stylist, state.show_ip, live=state.live, compact_rows=True)
+                if len(panel) > body_h and body_h >= 24:
+                    panel = panel[:body_h]
+                d_col = render_animated_kali_logo(dragon_src, state.tick, state.logo_scheme, stylist)
+                composition = _compose_side_by_side(d_col, panel, dw, gap, pw, blank_left_ch="\u2800")
 
-    comp_w = max((vis_width(ln) for ln in composition), default=0)
-    left_pad = max(0, (cols - comp_w) // 2)
-    centered_comp = [(" " * left_pad) + ln for ln in composition]
+        if not composition:
+            panel_w = min(74, max(36, cols - 4))
+            compact_rows = body_h < 28
+            panel = build_console_panel(ff, panel_w, stylist, state.show_ip, live=state.live, compact_rows=compact_rows)
+            if state.dragon_compact and body_h >= len(panel) + len(state.dragon_compact) + 3 and cols >= 56:
+                d_col = render_animated_kali_logo(state.dragon_compact, state.tick, state.logo_scheme, stylist)
+                d_w = max(len(x) for x in state.dragon_compact)
+                d_pad = " " * max(0, (panel_w - d_w) // 2)
+                composition.extend([d_pad + ln for ln in d_col])
+                composition.append("")
+            composition.extend([pad_vis(ln, panel_w) for ln in panel])
+
+        comp_w = max((vis_width(ln) for ln in composition), default=0)
+        left_pad = max(0, (cols - comp_w) // 2)
+        centered_comp = [(" " * left_pad) + ln for ln in composition]
 
     if len(centered_comp) + 2 <= body_h:
         top_pad = max(1, (body_h - len(centered_comp)) // 2)
@@ -545,29 +675,12 @@ def run_tui(
     show_scan: bool = True,
 ) -> int:
     speed_scale = {"fast": 0.65, "slow": 1.35}.get(speed, 1.0)
-    notice_wait = 0.12 if not show_boot else 0.25
-
-    if not prelaunch_notice(timeout_s=notice_wait):
-        return 0
-
-    dragon_full, dragon_compact = load_dragon_assets(share_dir)
-    store = TelemetryStore(real_fastfetch_bin=real_fastfetch_bin, refresh_interval=15.0)
-    store.start()
-
-    state = TuiState(
-        share_dir=share_dir,
-        color_mode=color_mode,
-        icon_mode=icon_mode,
-        logo_scheme=logo_scheme,
-        theme=theme,
-        speed=speed,
-        show_ip=show_ip,
-        dragon_full=dragon_full,
-        dragon_compact=dragon_compact,
-    )
+    notice_wait = 0.20 if not show_boot else 0.55
 
     in_fd = sys.stdin.fileno() if sys.stdin.isatty() else None
     old_attrs = None
+    in_alt = False
+    store = None
     resized = True
     stop_flag = False
 
@@ -584,11 +697,34 @@ def run_tui(
     prev_hup = signal.signal(signal.SIGHUP, _on_sig)
     prev_winch = signal.signal(signal.SIGWINCH, _on_winch)
 
-    in_alt = False
     try:
         if in_fd is not None:
             old_attrs = termios.tcgetattr(in_fd)
             tty.setcbreak(in_fd)
+
+        if not prelaunch_notice(timeout_s=notice_wait, in_fd=in_fd):
+            return 0
+
+        dragon_full, dragon_compact = load_dragon_assets(share_dir)
+        store = TelemetryStore(real_fastfetch_bin=real_fastfetch_bin, refresh_interval=15.0)
+        store.start()
+
+        if in_fd is not None:
+            pending = read_key(in_fd, 0.0)
+            if pending in ("q", "Q", "CTRL_C"):
+                return 0
+
+        state = TuiState(
+            share_dir=share_dir,
+            color_mode=color_mode,
+            icon_mode=icon_mode,
+            logo_scheme=logo_scheme,
+            theme=theme,
+            speed=speed,
+            show_ip=show_ip,
+            dragon_full=dragon_full,
+            dragon_compact=dragon_compact,
+        )
 
         sys.stdout.write("\033[?1049h\033[?25l\033[H\033[2J")
         sys.stdout.flush()
@@ -637,6 +773,10 @@ def run_tui(
 
             if key in ("q", "Q", "CTRL_C"):
                 break
+            elif key in ("f", "F"):
+                state.fullscreen = not state.fullscreen
+                state.scroll = 0
+                prev_lines = []
             elif key in ("h", "H"):
                 state.show_help = not state.show_help
                 prev_lines = []
@@ -656,15 +796,17 @@ def run_tui(
             elif key == "PGUP":
                 state.scroll = max(0, state.scroll - max(1, rows - 3))
     finally:
-        store.stop()
+        if store is not None:
+            store.stop()
         if old_attrs is not None and in_fd is not None:
             try:
                 termios.tcsetattr(in_fd, termios.TCSADRAIN, old_attrs)
             except termios.error:
                 pass
-        sys.stdout.write("\033[0m\033[?25h")
         if in_alt:
-            sys.stdout.write("\033[?1049l")
+            sys.stdout.write("\033[0m\033[?25h\033[?1049l")
+        else:
+            sys.stdout.write("\033[0m")
         sys.stdout.flush()
         signal.signal(signal.SIGINT, prev_int)
         signal.signal(signal.SIGTERM, prev_term)
