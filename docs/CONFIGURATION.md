@@ -1,9 +1,9 @@
-# Configuration Guide (Kali Fastfetch V3.2.2)
+# Configuration Guide (Kali Fastfetch V3.2.3)
 
 ## User Settings (`~/.config/kalifastfetch/config.conf`)
 
 ```ini
-KFF_ANIMATE=true          # true = centered live dashboard default, false = static view
+KFF_ANIMATE=true          # true = live dashboard default, false = static view
 KFF_SPEED="normal"        # fast | normal | slow (logo neon flow speed)
 KFF_THEME="cyber"         # cyber | amoled | compact
 KFF_LOGO_COLOR="gradient" # gradient | cyan | blue | violet | mono
@@ -23,6 +23,7 @@ During the pre-launch notice and active live dashboard (single-key, no Enter req
 
 | Key | Behavior |
 |---|---|
+| `F` | Toggle instantly between Centered and True Full-Screen layout |
 | `Q` / `Ctrl+C` | Abort pre-launch immediately or exit TUI and restore original terminal |
 | `R` | Refresh Fastfetch JSON and `/proc` telemetry immediately |
 | `H` | Show or toggle floating Help overlay |

@@ -2,7 +2,7 @@
 # Kali Fastfetch V3 POSIX installer
 set -eu
 
-KFF_VERSION="3.2.2"
+KFF_VERSION="3.2.3"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 XDG_CONF=${XDG_CONFIG_HOME:-"$HOME/.config"}
 XDG_DATA=${XDG_DATA_HOME:-"$HOME/.local/share"}

@@ -2,6 +2,20 @@
 
 All notable changes to **Kali Fastfetch** are documented in this file.
 
+## [3.2.3] - 2027-01-01
+
+### Fixed
+- **Clock Digit `1` Alignment (`scripts/tui.py`)**: Removed `plain_row.rstrip()` from `render_large_clock()` so every digit and colon maintains an exact fixed cell width (`3` cols per digit, `27` cols total). Previously, trailing spaces on rows `0` and `1` of digit `1` (`▄█ `, ` █ `) were stripped whenever `1` appeared in the seconds ones column (`01`, `11`, `21`, ..., `51`), shifting the top/stem off-center relative to its base (`▀▀▀`).
+
+### Added
+- **True Full-Screen Layout Mode & `F` Toggle (`scripts/tui.py`, `scripts/dashboard.py`)**:
+  - Added keyboard shortcut **`F`** to toggle live between the Centered dashboard and an immersive Full-Screen layout without restarting.
+  - Full-Screen mode distributes the animated neon Kali logo, **SYSTEM**, **NETWORK**, and **HARDWARE** across the entire usable terminal width and height with multi-column section placement on wide terminals and larger `10×5` circular Braille utilization gauges (`large=True`), while keeping the `HH:MM:SS` clock anchored at bottom center and dynamically adapting on every `SIGWINCH` resize.
+  - Displays the active layout state (`Centered` or `Full-Screen`) subtly in the `H` Help overlay.
+
+### Changed
+- **Version Synchronization (`3.2.3`)**: Automatically incremented patch version to `3.2.3` across `bin/fastfetch`, `scripts/tui.py`, `scripts/dashboard.py`, `scripts/animation.sh`, `install.sh`, `config/kalifastfetch.conf`, documentation, and tests.
+
 ## [3.2.2] - 2026-12-30
 
 ### Changed

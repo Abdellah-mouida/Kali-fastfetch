@@ -5,19 +5,19 @@
 ██╔═██╗    ██╔══██║   ██║        ██║
 ██║  ██╗   ██║  ██║   ███████╗   ██║
 ╚═╝  ╚═╝   ╚═╝  ╚═╝   ╚══════╝   ╚═╝
-     F A S T F E T C H   V 3 . 2 . 2
+     F A S T F E T C H   V 3 . 2 . 3
 ```
 
-# Kali Fastfetch V3.2.2
+# Kali Fastfetch V3.2.3
 
-A minimalist, centered, real-time **Kali Linux Fastfetch V3.2.2** cybersecurity workstation dashboard launched directly via the single user-facing command **`fastfetch`**.
+A minimalist, centered & full-screen, real-time **Kali Linux Fastfetch V3.2.3** cybersecurity workstation dashboard launched directly via the single user-facing command **`fastfetch`**.
 
 ---
 
 ## Features
 
-- **Single `fastfetch` Entrypoint (`bin/fastfetch`)**: Typing `fastfetch` verifies `/etc/os-release` for Kali Linux (with `--no-kali` override for testing/other distros) and launches the unified centered live dashboard on interactive TTYs. The original compiled Fastfetch binary is isolated privately inside `~/.local/share/kalifastfetch/libexec/fastfetch` (never on `PATH`) for genuine telemetry and transparent pass-through of native queries (`fastfetch -s OS --format json`).
-- **Pre-Launch Notice**: Displays a brief, abortable `KALI FASTFETCH V3.2.2` notice before entering the alternate screen (`Press Q at any time to quit and return to your terminal.`).
+- **Single `fastfetch` Entrypoint (`bin/fastfetch`)**: Typing `fastfetch` verifies `/etc/os-release` for Kali Linux (with `--no-kali` override for testing/other distros) and launches the unified live dashboard on interactive TTYs. The original compiled Fastfetch binary is isolated privately inside `~/.local/share/kalifastfetch/libexec/fastfetch` (never on `PATH`) for genuine telemetry and transparent pass-through of native queries (`fastfetch -s OS --format json`).
+- **Pre-Launch Notice**: Displays a brief, abortable `KALI FASTFETCH V3.2.3` notice before entering the alternate screen (`Press Q at any time to quit and return to your terminal.`).
 - **Continuously Animated Neon Kali Logo**: Smoothly interpolates Deep Violet (`#3B1578`) → Dark Purple (`#5B21B6`) → Dark Indigo (`#312E81`) → Midnight Blue (`#1D409E`) → Electric Blue (`#367BF5`) → Cyan (`#00D7FF`) across the exact Kali dragon silhouette in the default dashboard with zero shape distortion or flashing.
 - **Consolidated 3-Section Layout**:
   - **SYSTEM**: OS, Kernel, Desktop / Window Manager, Shell, Uptime.
@@ -45,6 +45,7 @@ A minimalist, centered, real-time **Kali Linux Fastfetch V3.2.2** cybersecurity 
 
 | Key | Action |
 |---|---|
+| `F` | Toggle between Centered and True Full-Screen layout |
 | `Q` / `Ctrl+C` | Quit immediately and restore terminal |
 | `R` | Refresh Fastfetch & `/proc` telemetry immediately |
 | `H` | Show or toggle Help overlay |
@@ -95,7 +96,7 @@ Removes `~/.local/bin/fastfetch`, `~/.local/share/kalifastfetch` (including priv
 fastfetch [OPTIONS]
 
 Display Modes:
-  (default)                Launch live centered V3.2.2 dashboard
+  (default)                Launch live V3.2.3 dashboard (press F for Full-Screen)
   -s, --static             Show one-shot static dashboard without entering TUI
   -l, --logo               Render only the Kali dragon and wordmark
   -i, --info               Render only the static system intelligence dashboard
@@ -114,7 +115,7 @@ Appearance & Dashboard:
 
 Diagnostics & Info:
       --check              Inspect terminal, icons, assets, and dependencies
-  -v, --version            Show version information (Kali Fastfetch V3.2.2)
+  -v, --version            Show version information (Kali Fastfetch V3.2.3)
   -h, --help               Show this help message
 ```
 
@@ -122,7 +123,7 @@ Diagnostics & Info:
 
 ## Versioning Rule
 
-This project follows semantic versioning (`MAJOR.MINOR.PATCH`). Every code, configuration, or documentation change increments the version across `bin/fastfetch`, `scripts/tui.py`, `scripts/animation.sh`, `install.sh`, documentation, `CHANGELOG.md`, and tests (current release: **`3.2.2`**).
+This project follows semantic versioning (`MAJOR.MINOR.PATCH`). Every code, configuration, or documentation change increments the version across `bin/fastfetch`, `scripts/tui.py`, `scripts/animation.sh`, `install.sh`, documentation, `CHANGELOG.md`, and tests (current release: **`3.2.3`**).
 
 ---
 

@@ -1,6 +1,6 @@
-# Animation & TUI Engine (Kali Fastfetch V3.2.2)
+# Animation & TUI Engine (Kali Fastfetch V3.2.3)
 
-Kali Fastfetch V3.2.2 (`3.2.2`) runs a centered, single-view real-time cybersecurity dashboard (`scripts/tui.py`) backed by non-blocking `/proc` & `/sys` telemetry (`scripts/telemetry.py`) and private `libexec/fastfetch` JSON probes.
+Kali Fastfetch V3.2.3 (`3.2.3`) runs a centered & full-screen real-time cybersecurity dashboard (`scripts/tui.py`) backed by non-blocking `/proc` & `/sys` telemetry (`scripts/telemetry.py`) and private `libexec/fastfetch` JSON probes.
 
 ---
 
@@ -11,14 +11,14 @@ When invoked interactively with `fastfetch`:
 1. **Kali Linux Check**: Verifies `/etc/os-release` identifies Kali Linux (`ID=kali`). Non-Kali systems receive a clean message and exit `1` unless `--no-kali` is passed.
 2. **Pre-Launch Exit Notice (Normal Terminal)**: Prints a concise notice:
    ```text
-   KALI FASTFETCH V3.2.2
+   KALI FASTFETCH V3.2.3
 
    Press Q at any time to quit and return to your terminal.
 
    Initializing...
    ```
    Pressing `Q` or `Ctrl+C` during initialization cancels immediately and returns cleanly to the shell without entering the alternate screen.
-3. **Unified Centered Dashboard**: Enters the alternate screen and renders one balanced composition combining:
+3. **Unified Live Dashboard (Centered / Full-Screen)**: Enters the alternate screen and renders the live composition (press **`F`** at any time to toggle between Centered and True Full-Screen layout):
    - **Continuously Animated Neon Kali Logo**: Smoothly interpolates Deep Violet → Dark Purple → Dark Indigo → Midnight Blue → Electric Blue → Cyan across the Kali dragon on every frame with a traveling neon highlight wave.
    - **Consolidated 3-Section Telemetry (`SYSTEM`, `HARDWARE`, `NETWORK`)**: Bold section titles, bold specification labels aligned to one separator column, zero dividing lines around the logo, and proportional Braille circular utilization gauges (`render_circular_gauge`) instead of rectangular bars.
    - **Bottom-Center Large Digital Clock**: Dedicated `HH:MM:SS` half-block clock centered at the bottom above the subtle footer, updated every second without date clutter.

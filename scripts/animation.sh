@@ -219,7 +219,7 @@ sub_pad = center_pad(min(len(sub), cols - 2))
 bar_w = min(38, max(20, cols - 24))
 
 checks = [
-    ("BOOT", "Initializing Kali Fastfetch V3.2.2...", (54, 123, 245)),
+    ("BOOT", "Initializing Kali Fastfetch V3.2.3...", (54, 123, 245)),
     ("OK", f"Terminal capabilities detected ({cols}x{lines}, {cmode})", (50, 213, 131)),
     ("OK", f"Kali dragon asset loaded ({dragon_label}, UTF-8)", (50, 213, 131)),
     ("OK", f"System telemetry collected ({sys_os}, {sys_kern})", (50, 213, 131)),
